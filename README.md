@@ -236,6 +236,7 @@ Every setting is read as `MCPGW_KEYRING_<NAME>` first and `VAULT_<NAME>` second,
 | `MCPGW_KEYRING_OIDC_CLI_CLIENT_ID` | `donkeywork-vault-cli` | the CLI's client |
 | `MCPGW_KEYRING_OIDC_WEB_SCOPES`, `…_OIDC_CLI_SCOPES`, `…_OIDC_SCOPES` | | scopes advertised to clients in `/api/config` |
 | `MCPGW_KEYRING_OIDC_REQUIRE_HTTPS` | `true` | refuse an authority that is not https |
+| `MCPGW_KEYRING_OIDC_READ_AUDIENCES` | | comma-separated token audiences granted `vault:read` whatever client requested the token, for a service revealing a user's own credentials with a token exchanged on their behalf (RFC 8693). Off when empty |
 | `MCPGW_KEYRING_TRUSTED_PROXIES` | k3s pod and service ranges, loopback | peers whose `X-Forwarded-For` is believed for the audit trail |
 | `MCPGW_KEYRING_AUDIT_RETENTION_DAYS` | `180` | |
 | `MCPGW_KEYRING_AUDIT_CHANNEL_CAPACITY`, `…_AUDIT_BATCH_SIZE`, `…_AUDIT_FLUSH_MS`, `…_AUDIT_SWEEP_HOURS`, `…_AUDIT_RETENTION_BATCH` | `8192`, `100`, `500`, `12`, `5000` | audit writer and sweeper tuning |

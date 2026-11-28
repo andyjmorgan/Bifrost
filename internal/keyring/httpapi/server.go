@@ -31,6 +31,9 @@ type OIDCConfig struct {
 	CliScopes         string
 	RequireHTTPS      bool
 	ExtraWebClientIDs []string
+	// ReadAudiences are token audiences granted vault:read whatever client requested the token:
+	// a service acting for the user with a token exchanged for this audience. Empty by default.
+	ReadAudiences []string
 }
 
 func firstNonEmpty(vals ...string) string {
@@ -89,8 +92,10 @@ type Server struct {
 	webClientID string
 	cliClientID string
 	extraWeb    []string
-	logger      *slog.Logger
-	rate        *ipRateLimiter
+	// readAudiences: see OIDCConfig.ReadAudiences.
+	readAudiences []string
+	logger        *slog.Logger
+	rate          *ipRateLimiter
 }
 
 // jwtVerifier returns the OIDC verifier, or nil while IdP discovery has not yet succeeded.
@@ -112,6 +117,7 @@ func NewServer(ctx context.Context, deps Deps) (*Server, error) {
 	s.webClientID = deps.OIDC.effectiveWebClientID()
 	s.cliClientID = deps.OIDC.effectiveCliClientID()
 	s.extraWeb = deps.OIDC.ExtraWebClientIDs
+	s.readAudiences = deps.OIDC.ReadAudiences
 	s.authOn = deps.OIDC.Authority != ""
 	s.appConfig = appConfigResponse{
 		Authority:            deps.OIDC.Authority,

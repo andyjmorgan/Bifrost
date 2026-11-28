@@ -130,6 +130,9 @@ func (s *Server) authenticateJWT(ctx context.Context, w http.ResponseWriter, raw
 	for _, sc := range vaultScopesFor(clientID, idToken.Audience, s.webClientID, s.cliClientID, s.extraWeb...) {
 		granted[sc] = true
 	}
+	for _, sc := range readScopesFor(idToken.Audience, s.readAudiences) {
+		granted[sc] = true
+	}
 	ctx = context.WithValue(ctx, scopesKey{}, granted)
 	return ctx, true
 }
