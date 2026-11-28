@@ -26,6 +26,19 @@ func vaultScopesFor(clientID string, audiences []string, webClientID, cliClientI
 	return nil
 }
 
+// readScopesFor grants vault:read to a token issued for one of readAudiences, whichever client
+// requested it. It is for services that call the keyring on a user's behalf with a token exchanged
+// for this audience (RFC 8693): they may reveal that user's own credentials but not change them or
+// read the audit trail. Empty readAudiences grants nothing.
+func readScopesFor(audiences, readAudiences []string) []string {
+	for _, a := range audiences {
+		if contains(readAudiences, a) {
+			return []string{"vault:read"}
+		}
+	}
+	return nil
+}
+
 // clientIDFromClaims resolves the requesting OAuth client: Keycloak's azp, then client_id, then a
 // sole audience.
 func clientIDFromClaims(azp, clientID string, audiences []string) string {

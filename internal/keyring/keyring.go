@@ -146,6 +146,7 @@ func build(ctx context.Context, cfg *Config, st store.Store, log *slog.Logger) (
 			WebClientID: cfg.OIDCWebClientID, CliClientID: cfg.OIDCCliClientID,
 			WebScopes: cfg.OIDCWebScopes, CliScopes: cfg.OIDCCliScopes,
 			RequireHTTPS: cfg.OIDCRequireHTTPS, ExtraWebClientIDs: cfg.ExtraWebClientIDs,
+			ReadAudiences: cfg.OIDCReadAudiences,
 		},
 		PublicBaseURL:   cfg.OAuthRedirectBaseURL,
 		PostCallbackURL: cfg.UIBaseURL + uiConnectPath,

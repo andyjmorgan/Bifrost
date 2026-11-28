@@ -77,6 +77,10 @@ type Config struct {
 	// ExtraWebClientIDs are OAuth clients accepted as web callers besides the keyring's own: the
 	// gateway's SPA client, when both verify against the same issuer.
 	ExtraWebClientIDs []string
+	// OIDCReadAudiences (OIDC_READ_AUDIENCES, comma-separated): tokens issued for one of these
+	// audiences get vault:read, for services that reveal a user's credentials on their behalf
+	// with an exchanged token. Empty (the default) grants nothing.
+	OIDCReadAudiences []string
 
 	TrustedProxies      []string
 	AuditChannelCap     int
@@ -124,6 +128,7 @@ func LoadConfig(host HostConfig) (*Config, error) {
 		OIDCWebScopes:        env("OIDC_WEB_SCOPES"),
 		OIDCCliScopes:        env("OIDC_CLI_SCOPES"),
 		OIDCRequireHTTPS:     envBool("OIDC_REQUIRE_HTTPS", true),
+		OIDCReadAudiences:    splitList(env("OIDC_READ_AUDIENCES")),
 		TrustedProxies:       splitList(firstNonEmpty(env("TRUSTED_PROXIES"), defaultTrustedProxies)),
 		AuditChannelCap:      envInt("AUDIT_CHANNEL_CAPACITY", 8192),
 		AuditBatchSize:       envInt("AUDIT_BATCH_SIZE", 100),
