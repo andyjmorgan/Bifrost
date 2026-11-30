@@ -175,6 +175,10 @@ func (e *Engine) Connect(ctx context.Context, r Request, s *Server, version stri
 			// about one this request's client did not declare.
 			delete(ci.Capabilities, "elicitation")
 			hits = append(hits, gateHit("server.session", s.Slug, "capabilities.elicitation", "this request's client did not declare elicitation"))
+		default:
+			// The server is told the ways this client takes a question, so
+			// it asks with a link only where the client can open one.
+			ci.Capabilities["elicitation"] = r.clientElicitation()
 		}
 	}
 	return ci, hits
