@@ -247,6 +247,9 @@ func (e *Engine) elicitHook(ctx context.Context, r Request, call *CallContext, h
 		if err := json.Unmarshal(b, &ep); err != nil {
 			return nil, hits, fmt.Errorf("upstream input request %q is not an elicitation", key)
 		}
+		if ep.Mode == "url" && !r.clientTakesLinks() {
+			return nil, hits, clientMessage("The server asked to send you to a link, which this client does not support.")
+		}
 		out[key] = &ep
 	}
 	return out, hits, nil

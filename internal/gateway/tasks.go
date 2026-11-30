@@ -119,8 +119,17 @@ func (g *Gateway) sendTask(ctx context.Context, x *exposed, fwd *hooks.Forward) 
 		if name, _ := c.ClientInfo["name"].(string); name != "" {
 			identity = map[string]any{"name": name, "version": c.ClientInfo["version"]}
 		}
-		if _, ok := c.Capabilities["elicitation"]; ok {
-			caps["elicitation"] = map[string]any{}
+		if modes, ok := c.Capabilities["elicitation"]; ok {
+			// As the client declared them: a form, a link, or both.
+			el := map[string]any{}
+			if m, _ := modes.(map[string]any); m != nil {
+				for _, mode := range []string{"form", "url"} {
+					if _, ok := m[mode]; ok {
+						el[mode] = map[string]any{}
+					}
+				}
+			}
+			caps["elicitation"] = el
 		}
 	}
 	if len(fwd.Extensions) > 0 {

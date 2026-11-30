@@ -151,3 +151,40 @@ func TestElicitationFollowsTheRequestsClient(t *testing.T) {
 		}
 	}
 }
+
+// A server is told the ways this request's client takes a question: a link
+// only when the client said it opens links.
+func TestConnectPassesTheClientsQuestionModes(t *testing.T) {
+	rules := []Rule{{Hook: "server.session", When: "true", Then: map[string]string{"session.capabilities.elicitation": "true"}}}
+	for _, tc := range []struct {
+		name     string
+		declared map[string]any
+		want     []string
+	}{
+		{"neither named", map[string]any{}, nil},
+		{"a form", map[string]any{"form": map[string]any{}}, []string{"form"}},
+		{"a link", map[string]any{"url": map[string]any{}}, []string{"url"}},
+		{"both, and one the gateway does not know", map[string]any{"form": map[string]any{}, "url": map[string]any{}, "voice": map[string]any{}}, []string{"form", "url"}},
+	} {
+		e := &Engine{}
+		s := &Server{Slug: "a", Generation: "1", Info: ServerInfo{ProtocolVersion: ProtocolCurrent}, Rules: mustCompile(t, rules)}
+		r := newRequest("direct", s)
+		r.Client["capabilities"] = map[string]any{"elicitation": tc.declared}
+		ci, _ := e.Connect(context.Background(), r, s, "test")
+		got, ok := ci.Capabilities["elicitation"].(map[string]any)
+		if !ok {
+			t.Fatalf("%s: elicitation is not advertised: %+v", tc.name, ci.Capabilities)
+		}
+		if len(got) != len(tc.want) {
+			t.Errorf("%s: modes = %v, want %v", tc.name, got, tc.want)
+		}
+		for _, mode := range tc.want {
+			if _, ok := got[mode]; !ok {
+				t.Errorf("%s: %s is missing from %v", tc.name, mode, got)
+			}
+		}
+		if links := r.clientTakesLinks(); links != (len(tc.want) > 0 && tc.want[len(tc.want)-1] == "url") {
+			t.Errorf("%s: takes links = %v", tc.name, links)
+		}
+	}
+}

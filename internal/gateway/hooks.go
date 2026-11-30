@@ -995,8 +995,19 @@ func (g *Gateway) send(ctx context.Context, x *exposed, fwd *hooks.Forward, upTo
 			version, _ := c.ClientInfo["version"].(string)
 			opts.Identity = &mcp.Implementation{Name: name, Version: version}
 		}
-		if _, ok := c.Capabilities["elicitation"]; ok && current {
-			opts.Capabilities.Elicitation = &mcp.ElicitationCapabilities{}
+		if modes, ok := c.Capabilities["elicitation"]; ok && current {
+			// The ways the client takes a question go on as it declared
+			// them. With neither named, the protocol reads it as a form.
+			el := &mcp.ElicitationCapabilities{}
+			if m, _ := modes.(map[string]any); m != nil {
+				if _, ok := m["form"]; ok {
+					el.Form = &mcp.FormElicitationCapabilities{}
+				}
+				if _, ok := m["url"]; ok {
+					el.URL = &mcp.URLElicitationCapabilities{}
+				}
+			}
+			opts.Capabilities.Elicitation = el
 		}
 	}
 	// The client's opt-ins the engine passes on, on this request only. A
