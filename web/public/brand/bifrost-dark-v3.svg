@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 916 883" role="img" aria-label="Bifrost shield — dark">
+  <defs>
+    <linearGradient id="chip" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#456677"/><stop offset="1" stop-color="#69899A"/></linearGradient>
+    <linearGradient id="mark" gradientUnits="userSpaceOnUse" x1="235" y1="710" x2="681" y2="220"><stop offset="0" stop-color="#456677"/><stop offset="1" stop-color="#69899A"/></linearGradient>
+  </defs>
+  <rect width="916" height="883" rx="182" fill="#111821"/>
+  <path d="M305 0 H622 V46 C622 77 597 102 566 102 H361 C330 102 305 77 305 46 Z" fill="url(#chip)"/>
+  <path fill="url(#mark)" fill-rule="evenodd" d="M458 222 C516 253 587 276 660 289 Q675 292 675 307 V455 C675 568 607 654 467 727 Q458 732 449 727 C309 654 241 568 241 455 V307 Q241 292 256 289 C329 276 400 253 458 222 Z M458 354 A65 65 0 0 0 427 476 L405 548 Q401 561 415 561 H501 Q515 561 511 548 L489 476 A65 65 0 0 0 458 354 Z"/>
+</svg>
