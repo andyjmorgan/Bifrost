@@ -65,7 +65,6 @@ export function ConnectPage() {
       <PageHeader
         eyebrow="Keyring"
         title="Connect"
-        description="Pick a provider, choose the scopes the token should carry, and authorize. The keyring stores the refresh token and keeps the access token fresh."
       />
 
       {error && <Callout tone="danger">{error}</Callout>}

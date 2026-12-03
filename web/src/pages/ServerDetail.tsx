@@ -449,7 +449,7 @@ export function ServerDetailPage() {
       <PageHeader
         eyebrow="Server"
         title={server.name}
-        description={server.description || 'No description.'}
+        description={server.description || undefined}
         actions={
           <>
             <Button variant="secondary" onClick={doPing}>

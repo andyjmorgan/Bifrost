@@ -104,7 +104,6 @@ export function ProvidersPage() {
       <PageHeader
         eyebrow="Keyring"
         title="Providers"
-        description="The OAuth providers accounts can be connected through. Add one from the library or define a custom OIDC provider, give it app credentials, then connect an account."
         actions={
           <Button variant="primary" onClick={() => setEditing({ value: blankProvider(), isNew: true })}>
             <Plus /> Custom provider

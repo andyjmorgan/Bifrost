@@ -49,7 +49,6 @@ export function PortalPage() {
       <PageHeader
         eyebrow="MCP"
         title="My servers"
-        description="The MCP servers you have been granted. Point an agent at an MCP URL with one of your API keys, or at /mcp to reach all of them at once."
         actions={items.length > 0 && (
           <SearchBox value={search} onChange={setSearch} placeholder="Search servers" className="max-sm:[&_input]:h-11 max-sm:[&_input]:text-base" />
         )}

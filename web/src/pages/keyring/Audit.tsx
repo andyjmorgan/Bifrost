@@ -101,7 +101,6 @@ export function KeyringAuditPage() {
       <PageHeader
         eyebrow="Audit"
         title="Keyring audit"
-        description="Every secret read, token refresh, change, removal and sign-in on the keyring, newest first. Each entry names the access key or user and where the request came from. No entry ever carries a secret."
         actions={
           <Button variant="secondary" onClick={load} disabled={busy}>
             <RotateCw className={cn(busy && 'animate-spin')} /> Refresh

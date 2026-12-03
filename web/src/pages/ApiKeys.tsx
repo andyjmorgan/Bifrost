@@ -119,7 +119,6 @@ function GatewayKeys({ tabs }: { tabs: ReactNode }) {
       <PageHeader
         eyebrow="Access"
         title="API keys"
-        description="Keys agents present to the gateway's MCP endpoints and REST API. Each acts as the person who created it, limited to the scopes it was given. Everyone signed in sees and can revoke every key."
         actions={
           <Button variant="primary" onClick={() => setOpen(true)}>
             <Plus /> New API key
