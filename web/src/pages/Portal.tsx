@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Check, ChevronDown, ChevronRight, LayoutGrid, Server } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, LayoutGrid, Search, Server } from 'lucide-react'
 import { PageHeader } from '../components/PageHeader'
+import { SearchBox } from '../components/SearchBox'
 import { Cell, ListBar, ListCard, ListEmpty, ListHead, ListRow, ListRows, Primary } from '../components/ListCard'
 import { MCPIcon } from '../components/MCPIcon'
 import { StatusPill } from '../components/StatusPill'
@@ -19,6 +20,7 @@ export function PortalPage() {
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<string>()
   const [open, setOpen] = useState<Set<string>>(new Set())
+  const [search, setSearch] = useState('')
 
   useEffect(() => {
     api
@@ -39,22 +41,28 @@ export function PortalPage() {
       return next
     })
 
+  const query = search.trim().toLowerCase()
+  const matches = query ? items.filter((x) => x.name.toLowerCase().includes(query) || x.slug.toLowerCase().includes(query)) : items
+
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="MCP"
         title="My servers"
         description="The MCP servers you have been granted. Point an agent at an MCP URL with one of your API keys, or at /mcp to reach all of them at once."
+        actions={items.length > 0 && (
+          <SearchBox value={search} onChange={setSearch} placeholder="Search servers" className="max-sm:[&_input]:h-11 max-sm:[&_input]:text-base" />
+        )}
       />
 
       {error && <Callout tone="danger">{error}</Callout>}
 
-      <GroupUrl items={items} />
+      <GroupUrl items={items} matches={matches} />
 
       <ListCard>
         <ListBar>
-          <span>
-            {items.length} {items.length === 1 ? 'server' : 'servers'}
+          <span role="status">
+            {query && `${matches.length} of `}{items.length} {items.length === 1 ? 'server' : 'servers'}
           </span>
         </ListBar>
         {items.length === 0 ? (
@@ -63,6 +71,8 @@ export function PortalPage() {
             title={loaded ? 'Nothing granted yet' : 'Loading…'}
             hint={loaded ? 'You have not been granted any servers yet. Grant yourself one from Servers, on its Access tab.' : undefined}
           />
+        ) : matches.length === 0 ? (
+          <ListEmpty icon={Search} title="No matching servers" hint="Try another server name or slug." />
         ) : (
           <>
             <ListHead cols={COLS}>
@@ -71,7 +81,7 @@ export function PortalPage() {
               <span>Exposes</span>
             </ListHead>
             <ListRows>
-              {items.map((x) => {
+              {matches.map((x) => {
                 const expanded = open.has(x.slug)
                 const usable = x.enabled
                 return (
@@ -133,10 +143,11 @@ function publicBase(x: PortalServerDTO): string {
 }
 
 /** Tick several held slugs and get one /mcp?slugs=a,b URL that muxes only those. */
-function GroupUrl({ items }: { items: PortalServerDTO[] }) {
+function GroupUrl({ items, matches }: { items: PortalServerDTO[]; matches: PortalServerDTO[] }) {
   const [picked, setPicked] = useState<string[]>([])
   const usable = items.filter((x) => x.enabled)
-  if (usable.length < 2) return null
+  const visible = matches.filter((x) => x.enabled)
+  if (usable.length < 2 || visible.length === 0) return null
   const base = publicBase(usable[0])
   const chosen = picked.filter((s) => usable.some((x) => x.slug === s))
   const url = chosen.length ? `${base}/mcp?slugs=${chosen.join(',')}` : `${base}/mcp`
@@ -152,7 +163,7 @@ function GroupUrl({ items }: { items: PortalServerDTO[] }) {
       </div>
       <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Slugs in the group URL">
-          {usable.map((x) => {
+          {visible.map((x) => {
             const on = chosen.includes(x.slug)
             return (
               <button
