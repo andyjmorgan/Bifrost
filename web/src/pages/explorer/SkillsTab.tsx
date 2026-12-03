@@ -73,7 +73,6 @@ export function SkillsTab({ route, keyId, initial }: TabProps & { initial?: E2ER
           <ListEmpty
             icon={Sparkles}
             title={listResult ? (skills.length ? 'No skills match' : 'No skills returned') : 'No skills listed yet'}
-            hint={listResult ? undefined : 'Pick a server that offers skills, then list them.'}
           />
         ) : (
           <ListRows>

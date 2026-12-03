@@ -216,18 +216,17 @@ export function ExplorerPage() {
           <TargetFields
             route={route}
             onRouteChange={setRoute}
-            routeHint={route === MUX ? 'Everything you hold, each item tagged with its server.' : 'One server, directly.'}
             keyId={keyId}
             onKeyChange={setKeyId}
             servers={routes}
             keys={usableKeys}
           />
-          <FormField label="Search mode" hint="tools/list with search.">
+          <FormField label="Search mode">
             <div className="flex h-10 items-center">
               <Switch checked={search} onCheckedChange={setSearch} aria-label="Search mode" />
             </div>
           </FormField>
-          <Button variant="primary" onClick={() => void discover()} disabled={discovering || !keysLoaded} className="md:mb-[26px]">
+          <Button variant="primary" onClick={() => void discover()} disabled={discovering || !keysLoaded}>
             <Radar /> {discovering ? 'Discovering…' : 'Discover'}
           </Button>
         </div>
@@ -400,7 +399,6 @@ function ToolsTab({ route, keyId, search, initial }: TabProps & { search: boolea
           <ListEmpty
             icon={Compass}
             title={listResult ? (tools.length ? 'No tools match' : 'No tools returned') : 'No tools listed yet'}
-            hint={listResult ? undefined : 'Pick a route, then list tools to see what the gateway exposes.'}
           />
         ) : (
           <ListRows>

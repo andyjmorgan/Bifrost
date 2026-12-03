@@ -39,7 +39,6 @@ export function collect(set: React.Dispatch<React.SetStateAction<StreamEvent[]>>
 export function TargetFields({
   route,
   onRouteChange,
-  routeHint,
   keyId,
   onKeyChange,
   servers,
@@ -47,7 +46,6 @@ export function TargetFields({
 }: {
   route: string
   onRouteChange: (r: string) => void
-  routeHint: string
   keyId: string
   onKeyChange: (k: string) => void
   servers: PortalServerDTO[]
@@ -55,7 +53,7 @@ export function TargetFields({
 }) {
   return (
     <>
-      <FormField label="Route" hint={routeHint}>
+      <FormField label="Route">
         <Select value={route} onValueChange={onRouteChange}>
           <SelectTrigger aria-label="Route">
             <SelectValue />
@@ -74,7 +72,7 @@ export function TargetFields({
           </SelectContent>
         </Select>
       </FormField>
-      <FormField label="Act as" hint={keyId ? 'Only keys with mcp:execute that are not revoked.' : 'Your signed-in session, with exactly what you hold.'}>
+      <FormField label="Act as">
         <Select value={keyId || SELF} onValueChange={(v) => onKeyChange(v === SELF ? '' : v)}>
           <SelectTrigger aria-label="Act as">
             <SelectValue />
