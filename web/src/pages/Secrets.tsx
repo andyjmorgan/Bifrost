@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowUpRight, Database, KeyRound, Lock, Pencil, Plug, Plus, RefreshCw, RotateCw, Server, ShieldCheck, Terminal, Trash2, UserRound, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, Database, FileKey, KeyRound, Lock, Pencil, Plug, Plus, RefreshCw, RotateCw, Server, ShieldCheck, Terminal, Trash2, UserRound, type LucideIcon } from 'lucide-react'
 import { Button } from '../ui/components/button'
 import { Input } from '../ui/components/input'
 import { Textarea } from '../ui/components/textarea'
@@ -20,6 +20,7 @@ import { Callout } from '../components/Callout'
 import { SearchBox } from '../components/SearchBox'
 import { ProviderIcon } from '../components/keyring/ProviderIcon'
 import { RevealButton } from '../components/keyring/RevealButton'
+import { SecretFileEditor } from '../components/keyring/SecretFileEditor'
 import { CONNECT_ROUTE, OAUTH_ACCOUNTS_ROUTE, shortScope, useOAuthOutcome } from '../components/keyring/oauth'
 import { NOT_MOVED, notMoved } from '../components/servers/credential'
 import { api, errorMessage, type CredentialDTO, type ServerDTO } from '../api'
@@ -53,6 +54,7 @@ const kinds: Record<SecretKind, { label: string; icon: LucideIcon }> = {
   username_password: { label: 'Username + password', icon: UserRound },
   ssh: { label: 'SSH', icon: Terminal },
   connection_string: { label: 'Connection string', icon: Database },
+  certificate: { label: 'Certificate / key file', icon: FileKey },
 }
 const kindLabel = (k: SecretKind) => kinds[k]?.label ?? k
 const kindIcon = (k: SecretKind) => kinds[k]?.icon ?? Lock
@@ -66,6 +68,11 @@ type Shape = {
   headerPrefix?: boolean
   baseUrlLabel: string
   note?: string
+  /**
+   * How the secret is entered. A single-line <input> strips newlines, so file content (a PEM, a
+   * private key) needs the multiline editor: 'always' uses it, 'optional' offers it behind a toggle.
+   */
+  multiline?: 'always' | 'optional'
 }
 const shapes: Record<SecretKind, Shape> = {
   opaque: { secretLabel: 'Secret', baseUrlLabel: 'Base URL / host' },
@@ -77,8 +84,14 @@ const shapes: Record<SecretKind, Shape> = {
     note: 'Sent as Authorization: Basic base64(username:password). The header and prefix are handled for you.',
   },
   username_password: { username: true, secretLabel: 'Password', baseUrlLabel: 'Base URL / host' },
-  ssh: { username: true, secretLabel: 'Password / private key', baseUrlLabel: 'Host' },
+  ssh: { username: true, secretLabel: 'Password / private key', baseUrlLabel: 'Host', multiline: 'optional' },
   connection_string: { secretLabel: 'Connection string', baseUrlLabel: 'Base URL' },
+  certificate: {
+    secretLabel: 'Certificate or key',
+    baseUrlLabel: 'Used with',
+    multiline: 'always',
+    note: 'Paste the file or drop it on the box. Its line breaks are kept, so bifrost credentials get <name> > key.pem writes back the same file.',
+  },
 }
 
 // One-line "how it authenticates" for the list, so username-bearing kinds (ssh, username +
@@ -299,7 +312,7 @@ function CredentialList({ view }: { view: View }) {
         title={tab === 'secrets' ? 'Secrets' : 'OAuth accounts'}
         description={
           tab === 'secrets'
-            ? 'Stored API keys, passwords, SSH keys and connection strings that agents fetch by name. Each one describes itself, so an agent knows where and how to send it.'
+            ? 'Stored API keys, passwords, SSH keys, connection strings and certificates that agents fetch by name. Each one describes itself, so an agent knows where and how to send it.'
             : "Accounts connected through an OAuth provider: the keyring holds the refresh token and hands agents a fresh access token on request. The OAuth connections of the gateway's MCP servers are kept here too, held for the server: they are in nobody's own keyring and cannot be revealed."
         }
         actions={
@@ -347,7 +360,7 @@ function CredentialList({ view }: { view: View }) {
               <ListEmpty
                 icon={Lock}
                 title={secrets.length === 0 ? (loaded ? 'No secrets stored yet' : 'Loading…') : 'No secrets match your search'}
-                hint={secrets.length === 0 && loaded ? 'Store an API key, password, SSH key or connection string and agents can fetch it by name.' : undefined}
+                hint={secrets.length === 0 && loaded ? 'Store an API key, password, SSH key, connection string or certificate and agents can fetch it by name.' : undefined}
                 action={
                   secrets.length === 0 && loaded ? (
                     <Button variant="secondary" onClick={newSecret}>
@@ -742,6 +755,9 @@ function SecretForm({ initial, onClose, onStored }: { initial?: Secret; onClose:
   })
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
+  // An SSH secret is a password by default; the toggle swaps in the multiline editor for a key.
+  const [keyEditor, setKeyEditor] = useState(false)
+  const multiline = shape.multiline === 'always' || (shape.multiline === 'optional' && keyEditor)
   const set = (patch: Partial<typeof f>) => setF((cur) => ({ ...cur, ...patch }))
 
   const submit = async (e: FormEvent) => {
@@ -762,7 +778,9 @@ function SecretForm({ initial, onClose, onStored }: { initial?: Secret; onClose:
       prefix: shape.headerPrefix ? f.prefix : '',
     }
     try {
-      await keyring.secrets.save(payload)
+      const stored = await keyring.secrets.save(payload)
+      // The keyring stores a certificate even when it looks off, and says what it noticed.
+      for (const w of stored.warnings ?? []) toast.warning(`${payload.name}: ${w}`)
       onStored(payload.name)
     } catch (err) {
       setError(errorMessage(err))
@@ -810,16 +828,46 @@ function SecretForm({ initial, onClose, onStored }: { initial?: Secret; onClose:
             </FormField>
           )}
 
-          <FormField label={shape.secretLabel} required={!editing} className="sm:col-span-2">
-            <Input
-              type="password"
-              value={f.secret}
-              autoFocus={editing}
-              onChange={(e) => set({ secret: e.target.value })}
-              placeholder={editing ? 'Leave blank to keep the current value' : undefined}
-              autoComplete="new-password"
-              className="font-mono"
-            />
+          <FormField
+            label={shape.secretLabel}
+            required={!editing}
+            className="sm:col-span-2"
+            hint={
+              shape.multiline === 'optional' ? (
+                <Button
+                  type="button"
+                  variant="link"
+                  className="text-xs text-faint-foreground"
+                  onClick={() => {
+                    setKeyEditor(!keyEditor)
+                    set({ secret: '' })
+                  }}
+                >
+                  {keyEditor ? 'Enter a password instead' : 'Paste a private key instead'}
+                </Button>
+              ) : undefined
+            }
+          >
+            {multiline ? (
+              <SecretFileEditor
+                label={shape.secretLabel}
+                value={f.secret}
+                autoFocus={editing}
+                onChange={(secret) => set({ secret })}
+                pem={kind === 'certificate'}
+                placeholder={editing ? 'Leave blank to keep the current value' : '-----BEGIN PRIVATE KEY-----\n…\n-----END PRIVATE KEY-----'}
+              />
+            ) : (
+              <Input
+                type="password"
+                value={f.secret}
+                autoFocus={editing}
+                onChange={(e) => set({ secret: e.target.value })}
+                placeholder={editing ? 'Leave blank to keep the current value' : undefined}
+                autoComplete="new-password"
+                className="font-mono"
+              />
+            )}
           </FormField>
 
           <FormField label="Description" className="sm:col-span-2">

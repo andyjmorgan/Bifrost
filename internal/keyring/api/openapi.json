@@ -393,6 +393,13 @@
           },
           "name": {
             "type": "string"
+          },
+          "warnings": {
+            "description": "Notes about the stored value, such as certificate PEM markers that do not pair up. Omitted when there are none; never carries the secret.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -408,7 +415,8 @@
           "http_basic",
           "username_password",
           "ssh",
-          "connection_string"
+          "connection_string",
+          "certificate"
         ],
         "type": "string"
       },

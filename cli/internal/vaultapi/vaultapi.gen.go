@@ -20,6 +20,7 @@ import (
 
 // Defines values for CredentialKind.
 const (
+	Certificate      CredentialKind = "certificate"
 	ConnectionString CredentialKind = "connection_string"
 	HeaderApiKey     CredentialKind = "header_api_key"
 	HttpBasic        CredentialKind = "http_basic"
@@ -151,6 +152,9 @@ type CreatedAccessKeyResponse struct {
 type CreatedApiKeyResponse struct {
 	Id   openapi_types.UUID `json:"id"`
 	Name string             `json:"name"`
+
+	// Warnings Notes about the stored value, such as certificate PEM markers that do not pair up. Omitted when there are none; never carries the secret.
+	Warnings *[]string `json:"warnings,omitempty"`
 }
 
 // CredentialKind defines model for CredentialKind.
@@ -512,6 +516,9 @@ type ClientInterface interface {
 	// DeleteApiV1OauthTokensId request
 	DeleteApiV1OauthTokensId(ctx context.Context, id openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PostApiV1OauthTokensIdRefresh request
+	PostApiV1OauthTokensIdRefresh(ctx context.Context, id openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetApiV1OauthProviderConnect request
 	GetApiV1OauthProviderConnect(ctx context.Context, provider string, params *GetApiV1OauthProviderConnectParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -857,6 +864,18 @@ func (c *Client) GetApiV1OauthTokens(ctx context.Context, reqEditors ...RequestE
 
 func (c *Client) DeleteApiV1OauthTokensId(ctx context.Context, id openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteApiV1OauthTokensIdRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostApiV1OauthTokensIdRefresh(ctx context.Context, id openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostApiV1OauthTokensIdRefreshRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -1825,6 +1844,40 @@ func NewDeleteApiV1OauthTokensIdRequest(server string, id openapi_types.UUID) (*
 	return req, nil
 }
 
+// NewPostApiV1OauthTokensIdRefreshRequest generates requests for PostApiV1OauthTokensIdRefresh
+func NewPostApiV1OauthTokensIdRefreshRequest(server string, id openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/oauth/tokens/%s/refresh", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetApiV1OauthProviderConnectRequest generates requests for GetApiV1OauthProviderConnect
 func NewGetApiV1OauthProviderConnectRequest(server string, provider string, params *GetApiV1OauthProviderConnectParams) (*http.Request, error) {
 	var err error
@@ -2060,6 +2113,9 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteApiV1OauthTokensIdWithResponse request
 	DeleteApiV1OauthTokensIdWithResponse(ctx context.Context, id openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteApiV1OauthTokensIdResponse, error)
+
+	// PostApiV1OauthTokensIdRefreshWithResponse request
+	PostApiV1OauthTokensIdRefreshWithResponse(ctx context.Context, id openapi_types.UUID, reqEditors ...RequestEditorFn) (*PostApiV1OauthTokensIdRefreshResponse, error)
 
 	// GetApiV1OauthProviderConnectWithResponse request
 	GetApiV1OauthProviderConnectWithResponse(ctx context.Context, provider string, params *GetApiV1OauthProviderConnectParams, reqEditors ...RequestEditorFn) (*GetApiV1OauthProviderConnectResponse, error)
@@ -2573,6 +2629,28 @@ func (r DeleteApiV1OauthTokensIdResponse) StatusCode() int {
 	return 0
 }
 
+type PostApiV1OauthTokensIdRefreshResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *OAuthTokenDto
+}
+
+// Status returns HTTPResponse.Status
+func (r PostApiV1OauthTokensIdRefreshResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostApiV1OauthTokensIdRefreshResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type GetApiV1OauthProviderConnectResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -2871,6 +2949,15 @@ func (c *ClientWithResponses) DeleteApiV1OauthTokensIdWithResponse(ctx context.C
 		return nil, err
 	}
 	return ParseDeleteApiV1OauthTokensIdResponse(rsp)
+}
+
+// PostApiV1OauthTokensIdRefreshWithResponse request returning *PostApiV1OauthTokensIdRefreshResponse
+func (c *ClientWithResponses) PostApiV1OauthTokensIdRefreshWithResponse(ctx context.Context, id openapi_types.UUID, reqEditors ...RequestEditorFn) (*PostApiV1OauthTokensIdRefreshResponse, error) {
+	rsp, err := c.PostApiV1OauthTokensIdRefresh(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostApiV1OauthTokensIdRefreshResponse(rsp)
 }
 
 // GetApiV1OauthProviderConnectWithResponse request returning *GetApiV1OauthProviderConnectResponse
@@ -3459,6 +3546,32 @@ func ParseDeleteApiV1OauthTokensIdResponse(rsp *http.Response) (*DeleteApiV1Oaut
 	response := &DeleteApiV1OauthTokensIdResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParsePostApiV1OauthTokensIdRefreshResponse parses an HTTP response from a PostApiV1OauthTokensIdRefreshWithResponse call
+func ParsePostApiV1OauthTokensIdRefreshResponse(rsp *http.Response) (*PostApiV1OauthTokensIdRefreshResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostApiV1OauthTokensIdRefreshResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OAuthTokenDto
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil

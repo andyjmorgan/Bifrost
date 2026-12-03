@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -322,3 +323,46 @@ func TestOAuthCallbackErrors(t *testing.T) {
 }
 
 func ptr(s string) *string { return &s }
+
+// A certificate's multiline PEM goes in and comes out of the API byte-for-byte, and a malformed one
+// is stored with warnings in the create response rather than refused.
+func TestCertificateRoundTrip(t *testing.T) {
+	h := newHarness(t)
+	p8 := "-----BEGIN PRIVATE KEY-----\n" +
+		"MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgevZzL1gdAFr88hb2\n" +
+		"OF/2NxApJCzGCEDdfSp6VQO30hyhRANCAAQRWz+jn65BtOMvdyHKcvjBeBSDZH2r\n" +
+		"1RTwjmYSi9R/zpBnuQ4EiMnCqfMPWiZqB4QdbAd0E7oH50VpuZ1P087G\n" +
+		"-----END PRIVATE KEY-----\n"
+
+	rec := h.do(t, "POST", "/api/v1/api-keys", createAPIKeyRequest{Name: "asc-key", Secret: ptr(p8), Kind: "certificate"}, true)
+	if rec.Code != 200 {
+		t.Fatalf("create = %d %s", rec.Code, rec.Body.String())
+	}
+	if created := decode[createdAPIKeyResponse](t, rec); len(created.Warnings) != 0 {
+		t.Fatalf("a good PEM has no warnings, got %v", created.Warnings)
+	}
+	if strings.Contains(rec.Body.String(), "warnings") {
+		t.Fatalf("warnings should be omitted when empty: %s", rec.Body.String())
+	}
+
+	rev := decode[revealAPIKeyResponse](t, h.do(t, "GET", "/api/v1/api-keys/asc-key/reveal", nil, true))
+	if rev.Secret != p8 || rev.Kind != "certificate" {
+		t.Fatalf("reveal = %q kind %q, want the PEM byte-for-byte", rev.Secret, rev.Kind)
+	}
+	shape := decode[credentialShapeResponse](t, h.do(t, "GET", "/api/v1/credentials/asc-key", nil, true))
+	if shape.Kind != "certificate" {
+		t.Fatalf("shape kind = %q", shape.Kind)
+	}
+	list := decode[[]apiKeyDTO](t, h.do(t, "GET", "/api/v1/api-keys", nil, true))
+	if len(list) != 1 || list[0].Kind != "certificate" {
+		t.Fatalf("list = %+v", list)
+	}
+
+	rec = h.do(t, "POST", "/api/v1/api-keys", createAPIKeyRequest{Name: "half", Secret: ptr("-----BEGIN CERTIFICATE-----\nAAAA\n"), Kind: "certificate"}, true)
+	if rec.Code != 200 {
+		t.Fatalf("a malformed PEM is stored, not refused: %d %s", rec.Code, rec.Body.String())
+	}
+	if created := decode[createdAPIKeyResponse](t, rec); len(created.Warnings) != 1 || !strings.Contains(created.Warnings[0], "no END") {
+		t.Fatalf("warnings = %v", created.Warnings)
+	}
+}

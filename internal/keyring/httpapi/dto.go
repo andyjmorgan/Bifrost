@@ -62,6 +62,8 @@ type createAPIKeyRequest struct {
 type createdAPIKeyResponse struct {
 	ID   uuid.UUID `json:"id"`
 	Name string    `json:"name"`
+	// Warnings are notes about the stored value (certificate kind only), omitted when there are none.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 type revealAPIKeyResponse struct {

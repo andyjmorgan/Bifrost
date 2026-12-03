@@ -24,7 +24,8 @@ func TestCredentialKindFromWire(t *testing.T) {
 	cases := map[string]CredentialKind{
 		"opaque": KindOpaque, "header_api_key": KindHeaderAPIKey, "http_basic": KindHTTPBasic,
 		"username_password": KindUsernamePassword, "ssh": KindSSH, "connection_string": KindConnectionString,
-		"": KindOpaque, "garbage": KindOpaque,
+		"certificate": KindCertificate,
+		"":            KindOpaque, "garbage": KindOpaque,
 	}
 	for in, want := range cases {
 		if got := CredentialKindFromWire(in); got != want {

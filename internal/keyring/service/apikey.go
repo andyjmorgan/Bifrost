@@ -27,6 +27,9 @@ type StoredAPIKey struct {
 	Kind        contracts.CredentialKind
 	CreatedAt   time.Time
 	LastUsedAt  *time.Time
+	// Warnings are notes about the value just stored (set by Create only), e.g. a certificate whose
+	// PEM markers do not pair up. They never carry the secret.
+	Warnings []string
 }
 
 // APIKeySecret is the revealed secret plus the metadata needed to use it.
@@ -80,6 +83,13 @@ func (s *APIKeyService) Create(ctx context.Context, p CreateAPIKeyParams) (*Stor
 	secret := deref(p.Secret)
 
 	kind := contracts.CredentialKindFromWire(string(p.Kind))
+
+	// A certificate is stored byte-for-byte apart from light PEM normalisation (CRLF to LF, a final
+	// newline, flattened line breaks rebuilt); anything odd comes back as a warning, never a refusal.
+	var warnings []string
+	if kind == contracts.KindCertificate && secret != "" {
+		secret, warnings = NormalizeCertificate(secret)
+	}
 
 	// A username may accompany several kinds (http_basic, username_password, ssh); it must not contain
 	// ':' since that delimits the pair when http_basic base64-encodes username:secret.
@@ -163,7 +173,9 @@ func (s *APIKeyService) Create(ctx context.Context, p CreateAPIKeyParams) (*Stor
 			TargetKind: "api_key", TargetName: existing.Name, Detail: detail})
 	}
 
-	return toStoredAPIKey(existing), nil
+	out := toStoredAPIKey(existing)
+	out.Warnings = warnings
+	return out, nil
 }
 
 // List returns the caller's API keys (newest first).

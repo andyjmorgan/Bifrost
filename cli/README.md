@@ -121,7 +121,17 @@ some-source | bifrost credentials create grafana-prod --secret-stdin \
   --description "Grafana production API" --base-url https://grafana.example.com
 ```
 
-`create` is an upsert. Kinds are `opaque` (the default), `header_api_key`, `http_basic`, `username_password`, `ssh` and `connection_string`; `bifrost credentials --help` describes each.
+`create` is an upsert. Kinds are `opaque` (the default), `header_api_key`, `http_basic`, `username_password`, `ssh`, `connection_string` and `certificate`; `bifrost credentials --help` describes each.
+
+A `certificate` holds a PEM certificate or key file (`.pem`, `.p8`, `.crt`, `.key`) with its newlines intact. Read it from a file, or from stdin, which this kind keeps byte-for-byte; `get` prints it back with nothing added:
+
+```bash
+bifrost credentials create appstore-connect-key --kind certificate --secret-file AuthKey_ABC123.p8
+bifrost credentials get appstore-connect-key > AuthKey.p8
+openssl pkey -in AuthKey.p8 -noout
+```
+
+The keyring normalises a PEM's CRLF line endings to LF, adds a missing final newline, and rebuilds a PEM whose line breaks were flattened to spaces. It never refuses the value; BEGIN/END markers that are missing or do not pair up are printed as `warning:` lines on stderr.
 
 OAuth tokens:
 

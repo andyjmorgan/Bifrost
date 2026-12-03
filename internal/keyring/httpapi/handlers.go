@@ -60,7 +60,7 @@ func (s *Server) handleCreateAPIKey(w http.ResponseWriter, r *http.Request) {
 	if writeServiceError(w, err) {
 		return
 	}
-	writeJSON(w, http.StatusOK, createdAPIKeyResponse{ID: item.ID, Name: item.Name})
+	writeJSON(w, http.StatusOK, createdAPIKeyResponse{ID: item.ID, Name: item.Name, Warnings: item.Warnings})
 }
 
 func (s *Server) handleDeleteAPIKey(w http.ResponseWriter, r *http.Request) {

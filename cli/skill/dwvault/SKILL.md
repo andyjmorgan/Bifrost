@@ -100,10 +100,12 @@ to know how to use the secret. Set it on `create`; it defaults to `opaque`.
 | `username_password` | a username+password login **not** sent as HTTP Basic (OAuth ROPC, DSM/query-param, DB user) | `--username` (secret is the password) |
 | `ssh` | SSH login | `--username`, `--base-url ssh://host:port` (secret = password or key) |
 | `connection_string` | the whole DSN is the secret; returned verbatim | `--base-url` optional |
+| `certificate` | a PEM certificate or key file (`.pem`, `.p8`, `.crt`, `.key`); multiline, stored and returned byte-for-byte | `--secret-file <path>` (or `--secret-stdin`, kept verbatim) |
 
 For `header_api_key`/`http_basic`, `dwvault credentials header <name>` assembles the ready
-header line. For `ssh`/`connection_string`/`opaque`, just `get` the secret (it *is* the usable
-value). A bare `--username` with no explicit `--kind` defaults to `http_basic`; the `kind` (not
+header line. For `ssh`/`connection_string`/`opaque`/`certificate`, just `get` the secret (it *is* the usable
+value). A `certificate` is printed with nothing added, so `dwvault credentials get <name> > key.p8`
+writes the original file; other kinds get a trailing newline. A bare `--username` with no explicit `--kind` defaults to `http_basic`; the `kind` (not
 the presence of a username) is what decides whether a Basic header is assembled, so `ssh` and
 `username_password` carry a username without becoming Basic.
 
@@ -142,7 +144,7 @@ the Acme API" → `acme-api`). The **NAME** is the identifier you pass to `shape
 
 | Field | Meaning / how to apply |
 |---|---|
-| `kind`       | How to use the secret: `opaque` / `header_api_key` / `http_basic` / `username_password` / `ssh` / `connection_string` (see the kinds table above). |
+| `kind`       | How to use the secret: `opaque` / `header_api_key` / `http_basic` / `username_password` / `ssh` / `connection_string` / `certificate` (see the kinds table above). |
 | `base_url`   | The host the secret is for — build your request URL from this. |
 | `header`     | The HTTP header to put the secret in (e.g. `Authorization`, `x-api-key`). |
 | `prefix`     | Goes **immediately before** the secret in that header (e.g. `Bearer ` → `Authorization: Bearer <secret>`). Often empty. |
@@ -210,9 +212,10 @@ call returned 200), not the value itself.
 
 ### Storing a new credential
 
-Pass the secret via **`--secret-stdin`** (read from stdin) or **`--secret-env VAR`** (read from
-an env var) so it never lands in argv — shell history, `ps`, or a transcript. `--secret <value>`
-still works but puts the literal on the command line; avoid it. The three are mutually exclusive.
+Pass the secret via **`--secret-stdin`** (read from stdin), **`--secret-env VAR`** (read from
+an env var) or **`--secret-file PATH`** (read from a file, byte-for-byte) so it never lands in
+argv — shell history, `ps`, or a transcript. `--secret <value>` still works but puts the literal
+on the command line; avoid it. The four are mutually exclusive.
 
 ```bash
 # Preferred: pipe the secret in on stdin; set --kind so discovery is meaningful:
@@ -225,7 +228,16 @@ PW=$(some-source) dwvault credentials create db-box --secret-env PW --kind ssh \
   --username ops --base-url ssh://db.acme.example:22 --description "DB box SSH"
 DSN=$(some-source) dwvault credentials create warehouse-dsn --secret-env DSN --kind connection_string \
   --base-url postgresql://wh.acme:5432 --description "Analytics warehouse"
+
+# A certificate or key file, read byte-for-byte (newlines kept), then written back out:
+dwvault credentials create appstore-connect-key --kind certificate --secret-file AuthKey_ABC123.p8 \
+  --description "App Store Connect API key (.p8)"
+dwvault credentials get appstore-connect-key > AuthKey.p8   # openssl pkey -in AuthKey.p8 accepts it
 ```
+
+For `--kind certificate` the keyring normalises a PEM's CRLF line endings to LF, adds a final
+newline if missing, and rebuilds a PEM whose line breaks were flattened to spaces. It never refuses
+the value: missing or mismatched BEGIN/END markers come back as `warning:` lines on stderr.
 
 Before creating, `dwvault credentials list` to avoid a duplicate — `create` is an upsert, so
 re-running it with the same name edits that credential. Pick the right `--kind` and fill

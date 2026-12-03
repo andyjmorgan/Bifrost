@@ -23,13 +23,17 @@ const (
 	KindSSH CredentialKind = "ssh"
 	// KindConnectionString means the whole connection string / DSN is the secret.
 	KindConnectionString CredentialKind = "connection_string"
+	// KindCertificate is a certificate or key file (PEM certificate, private key, Apple .p8, …). The
+	// secret is multiline text returned byte-for-byte; a PEM value has its line endings normalised to
+	// LF when stored.
+	KindCertificate CredentialKind = "certificate"
 )
 
 // CredentialKindFromWire maps a stored/text value to a CredentialKind, defaulting to opaque for any
 // unknown or empty input.
 func CredentialKindFromWire(s string) CredentialKind {
 	switch CredentialKind(s) {
-	case KindHeaderAPIKey, KindHTTPBasic, KindUsernamePassword, KindSSH, KindConnectionString:
+	case KindHeaderAPIKey, KindHTTPBasic, KindUsernamePassword, KindSSH, KindConnectionString, KindCertificate:
 		return CredentialKind(s)
 	default:
 		return KindOpaque

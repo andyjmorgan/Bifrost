@@ -54,7 +54,7 @@ export function RevealButton({ title, load }: { title: string; load: () => Promi
               <Callout tone="danger">{error}</Callout>
             ) : (
               <div className="flex items-start gap-2 rounded-lg border border-dashed border-border-strong bg-code p-3">
-                <code className="min-w-0 flex-1 break-all font-mono text-xs leading-5 text-code-foreground">{value !== undefined ? middleTruncate(value) : ''}</code>
+                <code className="min-w-0 flex-1 whitespace-pre-wrap break-all font-mono text-xs leading-5 text-code-foreground">{value !== undefined ? middleTruncate(value) : ''}</code>
                 {value !== undefined && <CopyButton value={value} label="Copy value" />}
               </div>
             )}

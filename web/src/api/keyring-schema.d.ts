@@ -1155,9 +1155,11 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            /** @description Notes about the stored value, such as certificate PEM markers that do not pair up. Omitted when there are none; never carries the secret. */
+            warnings?: string[];
         };
         /** @enum {string} */
-        CredentialKind: "opaque" | "header_api_key" | "http_basic" | "username_password" | "ssh" | "connection_string";
+        CredentialKind: "opaque" | "header_api_key" | "http_basic" | "username_password" | "ssh" | "connection_string" | "certificate";
         CredentialShapeResponse: {
             baseUrl: string;
             description: string;
