@@ -1,6 +1,7 @@
 import { useLocation } from 'react-router-dom'
 import { Button } from '../ui/components/button'
 import { Logo } from '../components/Logo'
+import { Callout } from '../components/Callout'
 import { login } from '../auth'
 import { keyringEnabled } from '../keyring'
 
@@ -72,6 +73,11 @@ export function LoginPage() {
               </p>
             </div>
           </div>
+          {new URLSearchParams(location.search).get('mfa') === 'required' && (
+            <Callout className="text-left">
+              This sign-in needs two-factor verification. Sign in again to verify with your provider.
+            </Callout>
+          )}
           <div className="flex justify-center gap-4">
             {providers.map((provider) => (
               <Button

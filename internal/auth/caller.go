@@ -40,6 +40,7 @@ type Caller struct {
 	Scopes       []string
 	APIKeyID     *uuid.UUID
 	APIKeyPrefix string
+	MFAVerified  bool // this OIDC token satisfied the configured authentication level
 	Email        string
 	Name         string
 }

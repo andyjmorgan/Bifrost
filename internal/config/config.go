@@ -22,6 +22,7 @@ type Config struct {
 	// where every request is attributed to DevOwner.
 	OIDCIssuer       string
 	OIDCWebClientID  string // SPA client id, accepted as audience for API calls
+	OIDCRequiredACR  string // exact signed authentication level required of OIDC callers
 	OIDCRequiredRole string // realm or client role the caller must hold
 	OIDCScope        string // scope advertised for MCP clients, e.g. mcp:gateway
 	// OIDCAudiences are further aud values a token may carry to be accepted
@@ -75,11 +76,20 @@ func FromEnv() (Config, error) {
 		WebRoot:           os.Getenv("MCPGW_WEBROOT"),
 		OIDCIssuer:        os.Getenv("MCPGW_OIDC_ISSUER"),
 		OIDCWebClientID:   getenv("MCPGW_OIDC_WEB_CLIENT_ID", "mcp-gateway-web"),
+		OIDCRequiredACR:   os.Getenv("MCPGW_OIDC_REQUIRED_ACR"),
 		OIDCRequiredRole:  getenv("MCPGW_OIDC_REQUIRED_ROLE", "mcp-gateway-operator"),
 		OIDCScope:         getenv("MCPGW_OIDC_SCOPE", "mcp:gateway"),
 		DevOwner:          getenv("MCPGW_DEV_OWNER", "dev"),
 		ConnectListenAddr: getenv("MCPGW_CONNECT_LISTEN_ADDR", ":50051"),
 		Version:           getenv("MCPGW_VERSION", "dev"),
+	}
+	if acr := c.OIDCRequiredACR; acr != "" {
+		if c.DevMode() {
+			return c, fmt.Errorf("MCPGW_OIDC_REQUIRED_ACR requires MCPGW_OIDC_ISSUER")
+		}
+		if strings.IndexFunc(acr, func(r rune) bool { return r < 0x21 || r > 0x7e }) >= 0 {
+			return c, fmt.Errorf("MCPGW_OIDC_REQUIRED_ACR must be a single printable ASCII value without whitespace")
+		}
 	}
 	if c.DSN == "" {
 		return c, fmt.Errorf("MCPGW_DSN is required")

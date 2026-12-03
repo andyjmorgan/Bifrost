@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/andyjmorgan/Bifrost/internal/auth"
 	"github.com/andyjmorgan/Bifrost/internal/keyring/audit"
 	"github.com/andyjmorgan/Bifrost/internal/keyring/contracts"
 	"github.com/andyjmorgan/Bifrost/internal/keyring/service"
@@ -113,6 +114,12 @@ func (s *Server) authenticateJWT(ctx context.Context, w http.ResponseWriter, raw
 	}
 	if isGatewayOwner(userID) {
 		s.refuseGatewayOwner(ctx, w)
+		return ctx, false
+	}
+	if err := auth.CheckACR(idToken, s.deps.OIDC.RequiredACR); err != nil {
+		s.emitAuthFailed(ctx, err.Error())
+		w.Header().Set("WWW-Authenticate", "Bearer "+err.ChallengeParams())
+		writeError(w, http.StatusUnauthorized, err.Error())
 		return ctx, false
 	}
 	tenantID, _ := uuid.Parse(claims.TenantID)

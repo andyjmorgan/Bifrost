@@ -76,7 +76,11 @@ func (s *Server) require(scope string, next http.Handler) http.Handler {
 	errw := connect.NewErrorWriter()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c, err := s.authn.AuthenticateHeader(r.Context(), r.Header, "")
+		var mfa *auth.MFARequired
 		switch {
+		case errors.As(err, &mfa):
+			w.Header().Set("WWW-Authenticate", "Bearer "+mfa.ChallengeParams())
+			err = connect.NewError(connect.CodeUnauthenticated, mfa)
 		case errors.Is(err, auth.ErrForbidden):
 			err = connect.NewError(connect.CodePermissionDenied, errors.New("caller lacks the required role"))
 		case err != nil:

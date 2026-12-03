@@ -47,6 +47,7 @@ export async function initAuth(): Promise<void> {
     post_logout_redirect_uri: `${window.location.origin}/`,
     response_type: 'code',
     scope: 'openid profile email',
+    acr_values: config.oidcRequiredAcr,
     automaticSilentRenew: true,
     loadUserInfo: false,
     userStore: new WebStorageStateStore({ store: window.sessionStorage }),
@@ -108,9 +109,17 @@ export function login(returnTo?: string, idpHint?: string): void {
   void mgr.signinRedirect(idpHint ? { extraQueryParams: { kc_idp_hint: idpHint } } : undefined)
 }
 
-/** Finish the code exchange on /auth/callback. Returns the route to land on. */
-export async function completeLogin(): Promise<string> {
-  if (!mgr) return DEFAULT_ROUTE
+export type EnrollmentAction = 'CONFIGURE_TOTP' | 'webauthn-register'
+
+export async function enrollFactor(action: EnrollmentAction): Promise<void> {
+  if (!mgr) throw new Error('Sign in before setting up two-factor authentication.')
+  await mgr.signinRedirect({ state: action, extraQueryParams: { kc_action: action } })
+}
+
+/** The OIDC transaction state identifies enrollment. The returned status is only a UI notice. */
+export async function completeLogin(): Promise<{ to: string; notice?: string }> {
+  if (!mgr) return { to: DEFAULT_ROUTE }
+  const params = new URLSearchParams(window.location.search)
   current = await mgr.signinRedirectCallback()
   notify()
   let to = DEFAULT_ROUTE
@@ -120,7 +129,13 @@ export async function completeLogin(): Promise<string> {
   } catch {
     // ignore
   }
-  return to
+  const action = current.state
+  if (action !== 'CONFIGURE_TOTP' && action !== 'webauthn-register') return { to }
+  const method = action === 'CONFIGURE_TOTP' ? 'Authenticator app' : 'Security key'
+  const status = params.get('kc_action_status')
+  if (status === 'cancelled') return { to: '/profile', notice: method + ' setup cancelled.' }
+  if (status === 'success') return { to: '/profile', notice: method + ' setup completed.' }
+  return { to: '/profile', notice: 'The provider did not confirm setup. You can try again.' }
 }
 
 export async function getAccessToken(): Promise<string> {
@@ -150,7 +165,7 @@ export async function clearSession(): Promise<void> {
 
 let signingOut = false
 /** A 401 from the API: forget the session and go back to "/", remembering where we were. */
-export function signOutOn401(): void {
+export function signOutOn401(mfaRequired = false): void {
   if (signingOut) return
   signingOut = true
   try {
@@ -159,7 +174,7 @@ export function signOutOn401(): void {
     // ignore
   }
   void clearSession().finally(() => {
-    window.location.assign('/')
+    window.location.assign(mfaRequired ? '/?mfa=required' : '/')
   })
 }
 

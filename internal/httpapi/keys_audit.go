@@ -18,7 +18,7 @@ func (a *API) me(w http.ResponseWriter, r *http.Request) {
 	if c.Type != auth.ActorAPIKey {
 		scopes = auth.AllScopes
 	}
-	writeJSON(w, http.StatusOK, MeDTO{UserID: c.UserID, Subject: c.Subject, Type: string(c.Type), Email: c.Email, Name: c.Name, Scopes: scopes})
+	writeJSON(w, http.StatusOK, MeDTO{MFAVerified: c.MFAVerified, UserID: c.UserID, Subject: c.Subject, Type: string(c.Type), Email: c.Email, Name: c.Name, Scopes: scopes})
 }
 
 func (a *API) config(w http.ResponseWriter, _ *http.Request) {

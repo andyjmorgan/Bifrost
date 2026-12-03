@@ -33,6 +33,7 @@ type HostConfig struct {
 	DSN             string // the gateway's database, used unless the keyring names another
 	PublicBaseURL   string // the gateway's external base, no trailing slash
 	OIDCIssuer      string // empty when the gateway runs in dev mode
+	OIDCRequiredACR string // authentication level required by the gateway and the keyring
 	OIDCWebClientID string // the client the gateway's SPA signs in with
 	// RefreshGuard is held, shared, by every token refresh, so that `gateway migrate-credentials`
 	// can keep refreshes off while it moves rows. Nil leaves refreshes unguarded.
@@ -64,6 +65,7 @@ type Config struct {
 	// :port, which matches any host on that port (a NodePort, reached by whichever node address).
 	LegacyHosts []string
 
+	OIDCRequiredACR  string
 	OIDCAuthority    string
 	OIDCInternal     string
 	OIDCAudience     string
@@ -118,6 +120,7 @@ func LoadConfig(host HostConfig) (*Config, error) {
 		GatewayBaseURL:       hostBase,
 		RefreshGuard:         host.RefreshGuard,
 		LegacyHosts:          normalizeHosts(splitList(env("LEGACY_HOSTS"))),
+		OIDCRequiredACR:      host.OIDCRequiredACR,
 		OIDCAuthority:        firstNonEmpty(env("OIDC_AUTHORITY"), host.OIDCIssuer),
 		OIDCInternal:         env("OIDC_INTERNAL_AUTHORITY"),
 		OIDCAudience:         env("OIDC_AUDIENCE"),

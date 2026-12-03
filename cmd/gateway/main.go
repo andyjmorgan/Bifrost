@@ -80,7 +80,7 @@ func main() {
 	if cfg.DevMode() {
 		log.Warn("DEV MODE: front-door auth disabled; every request runs as owner " + cfg.DevOwner)
 	} else {
-		oidc, err := auth.NewOIDC(ctx, cfg.OIDCIssuer, append([]string{cfg.OIDCWebClientID, cfg.PublicBaseURL + "/mcp"}, cfg.OIDCAudiences...), cfg.OIDCRequiredRole)
+		oidc, err := auth.NewOIDC(ctx, cfg.OIDCIssuer, append([]string{cfg.OIDCWebClientID, cfg.PublicBaseURL + "/mcp"}, cfg.OIDCAudiences...), cfg.OIDCRequiredRole, cfg.OIDCRequiredACR)
 		if err != nil {
 			log.Error("oidc", "err", err)
 			os.Exit(1)
@@ -96,7 +96,7 @@ func main() {
 	guard := refreshguard.New(pool)
 	kr, err := keyring.FromEnv(ctx, keyring.HostConfig{
 		DSN: cfg.DSN, PublicBaseURL: cfg.PublicBaseURL, OIDCIssuer: cfg.OIDCIssuer, OIDCWebClientID: cfg.OIDCWebClientID,
-		RefreshGuard: guard,
+		RefreshGuard: guard, OIDCRequiredACR: cfg.OIDCRequiredACR,
 	}, log)
 	if err != nil {
 		log.Error("keyring", "err", err)
@@ -150,7 +150,7 @@ func main() {
 	api := httpapi.New(httpapi.Deps{
 		Store: st, Keys: keys, Authn: authn, Conn: conn, OAuth: oauth, Keyring: kr.Source(), Gateway: gw, Recorder: rec, Cache: cw, ToolsTTL: cfg.ToolsCacheTTL, Log: log,
 		PublicBase: cfg.PublicBaseURL, SelfBase: selfBase, WebRoot: cfg.WebRoot,
-		Config: httpapi.ConfigDTO{DevMode: cfg.DevMode(), OIDCIssuer: cfg.OIDCIssuer, OIDCClientID: cfg.OIDCWebClientID,
+		Config: httpapi.ConfigDTO{OIDCRequiredACR: cfg.OIDCRequiredACR, DevMode: cfg.DevMode(), OIDCIssuer: cfg.OIDCIssuer, OIDCClientID: cfg.OIDCWebClientID,
 			PublicBaseURL: cfg.PublicBaseURL, Version: cfg.Version, MCPScope: cfg.OIDCScope, AllScopes: auth.AllScopes},
 	})
 
