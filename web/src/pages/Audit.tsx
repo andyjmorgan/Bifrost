@@ -133,7 +133,7 @@ function GatewayAudit() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Observe"
+        eyebrow="Audit"
         title="MCP audit"
         description="Every request through the front door and every upstream hop it caused, with the exchange bodies kept for inspection."
         actions={
