@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity,
+  ShieldCheck,
   BookOpen,
   Boxes,
   Compass,
@@ -41,7 +42,16 @@ import { keyringEnabled } from '../keyring'
 export const REPO = 'https://github.com/andyjmorgan/Bifrost'
 export const DOCS = 'https://github.com/andyjmorgan/Bifrost#readme'
 
-type NavItem = { name: string; href: string; icon: typeof Server; color: string; /** Other routes this item stays lit on. */ also?: string[] }
+type NavItem = {
+  name: string
+  href: string
+  icon: typeof Server
+  color: string
+  /** Other routes this item stays lit on. */
+  also?: string[]
+  /** Light only on this exact route, not the routes below it (/audit beside /audit/keyring). */
+  end?: boolean
+}
 type NavGroup = { label?: string; items: NavItem[] }
 
 // Sidebar groups. Each icon carries its own hue so the rail reads at a glance when collapsed.
@@ -59,11 +69,14 @@ const navigation: NavGroup[] = [
     label: 'Access',
     items: [{ name: 'API keys', href: '/api-keys', icon: KeySquare, color: 'text-info' }],
   },
-  { label: 'Observe', items: [{ name: 'Audit', href: '/audit', icon: Activity, color: 'text-warning' }] },
+  { label: 'Observe', items: [{ name: 'MCP audit', href: '/audit', icon: Activity, color: 'text-warning', end: true }] },
 ]
 
-// The keyring's group, shown only when the server has a keyring. Its access keys and audit trail
-// are tabs on API keys and Audit.
+// The keyring's audit trail, its own page beside the MCP one under Observe.
+const keyringAudit: NavItem = { name: 'Keyring audit', href: '/audit/keyring', icon: ShieldCheck, color: 'text-warning' }
+
+// The keyring's group, shown only when the server has a keyring. Its access keys are a tab on API
+// keys; its audit trail is a page under Observe.
 const keyringGroup: NavGroup = {
   label: 'Keyring',
   items: [
@@ -76,7 +89,9 @@ const keyringGroup: NavGroup = {
 
 /** Get started, then MCP, then the keyring beside it, then access and audit, which span both. */
 function navGroups(): NavGroup[] {
-  return keyringEnabled() ? [...navigation.slice(0, 2), keyringGroup, ...navigation.slice(2)] : navigation
+  if (!keyringEnabled()) return navigation
+  const [start, mcp, access, observe] = navigation
+  return [start, mcp, keyringGroup, access, { ...observe, items: [...observe.items, keyringAudit] }]
 }
 
 const COLLAPSED_KEY = 'mcpgw-sidebar-collapsed'
@@ -144,6 +159,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 <NavLink
                   key={item.href}
                   to={item.href}
+                  end={item.end}
                   onClick={() => setOpen(false)}
                   title={collapsed ? item.name : undefined}
                   aria-label={item.name}
