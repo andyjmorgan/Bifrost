@@ -295,12 +295,13 @@ type E2EResult struct {
 
 // MeDTO describes the caller.
 type MeDTO struct {
-	UserID  string   `json:"userId"`
-	Subject string   `json:"subject"`
-	Type    string   `json:"type"`
-	Email   string   `json:"email,omitempty"`
-	Name    string   `json:"name,omitempty"`
-	Scopes  []string `json:"scopes"`
+	MFAVerified bool     `json:"mfaVerified,omitempty"`
+	UserID      string   `json:"userId"`
+	Subject     string   `json:"subject"`
+	Type        string   `json:"type"`
+	Email       string   `json:"email,omitempty"`
+	Name        string   `json:"name,omitempty"`
+	Scopes      []string `json:"scopes"`
 }
 
 // UserDTO is someone who has signed in.
@@ -313,13 +314,14 @@ type UserDTO struct {
 
 // ConfigDTO is what the SPA needs before login.
 type ConfigDTO struct {
-	DevMode       bool     `json:"devMode"`
-	OIDCIssuer    string   `json:"oidcIssuer,omitempty"`
-	OIDCClientID  string   `json:"oidcClientId,omitempty"`
-	PublicBaseURL string   `json:"publicBaseUrl"`
-	Version       string   `json:"version"`
-	MCPScope      string   `json:"mcpScope"`
-	AllScopes     []string `json:"apiKeyScopes"`
+	DevMode         bool     `json:"devMode"`
+	OIDCRequiredACR string   `json:"oidcRequiredAcr,omitempty"`
+	OIDCIssuer      string   `json:"oidcIssuer,omitempty"`
+	OIDCClientID    string   `json:"oidcClientId,omitempty"`
+	PublicBaseURL   string   `json:"publicBaseUrl"`
+	Version         string   `json:"version"`
+	MCPScope        string   `json:"mcpScope"`
+	AllScopes       []string `json:"apiKeyScopes"`
 }
 
 // serverDTO is a server as the API returns it. held is what the keyring

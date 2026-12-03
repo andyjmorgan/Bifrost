@@ -20,6 +20,7 @@ import (
 // ExtraWebClientIDs are further OAuth clients of the same issuer whose tokens are treated as web
 // callers (the gateway's own SPA client).
 type OIDCConfig struct {
+	RequiredACR       string
 	Authority         string
 	InternalAuthority string
 	Audience          string

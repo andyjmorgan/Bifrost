@@ -15,6 +15,13 @@ export class ApiError extends Error {
 
 const BASE = '/api/v1'
 
+function handleMfaChallenge(res: Response): void {
+  if (res.status === 401 && res.headers.get('WWW-Authenticate')?.includes('error="insufficient_user_authentication"')) {
+    signOutOn401(true)
+    throw new ApiError(401, 'Two-factor authentication is required. Sign in again to verify.')
+  }
+}
+
 async function parseError(res: Response): Promise<ApiError> {
   let message = `${res.status} ${res.statusText}`.trim()
   let parsed: unknown
@@ -52,6 +59,7 @@ export async function requestAt<T>(base: string, path: string, init: RequestInit
     if (token) headers.set('Authorization', `Bearer ${token}`)
   }
   const res = await fetch(`${base}${path}`, { ...init, headers })
+  handleMfaChallenge(res)
   if (res.status === 401 && !isDevMode() && !(foreign && token)) {
     signOutOn401()
     throw new ApiError(401, 'Your session has expired. Please sign in again.')
@@ -77,6 +85,7 @@ export async function requestSSE(path: string, body: unknown, onEvent: SSEHandle
     if (token) headers.set('Authorization', `Bearer ${token}`)
   }
   const res = await fetch(`${BASE}${path}`, { method: 'POST', body: JSON.stringify(body), headers })
+  handleMfaChallenge(res)
   if (res.status === 401 && !isDevMode()) {
     signOutOn401()
     throw new ApiError(401, 'Your session has expired. Please sign in again.')

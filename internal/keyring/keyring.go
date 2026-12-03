@@ -141,7 +141,8 @@ func build(ctx context.Context, cfg *Config, st store.Store, log *slog.Logger) (
 		IPResolver:   audit.NewForwardedIPResolver(cfg.TrustedProxies),
 		Logger:       log,
 		OIDC: httpapi.OIDCConfig{
-			Authority: cfg.OIDCAuthority, InternalAuthority: cfg.OIDCInternal, Audience: cfg.OIDCAudience,
+			RequiredACR: cfg.OIDCRequiredACR,
+			Authority:   cfg.OIDCAuthority, InternalAuthority: cfg.OIDCInternal, Audience: cfg.OIDCAudience,
 			ClientID: cfg.OIDCClientID, Scopes: cfg.OIDCScopes,
 			WebClientID: cfg.OIDCWebClientID, CliClientID: cfg.OIDCCliClientID,
 			WebScopes: cfg.OIDCWebScopes, CliScopes: cfg.OIDCCliScopes,

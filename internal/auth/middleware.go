@@ -143,6 +143,12 @@ func (a *Authenticator) RequireAPI(scope string) func(http.Handler) http.Handler
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			c, err := a.Authenticate(r.Context(), r, "")
 			if err != nil {
+				var mfa *MFARequired
+				if errors.As(err, &mfa) {
+					w.Header().Set("WWW-Authenticate", "Bearer "+mfa.ChallengeParams())
+					http.Error(w, `{"error":"two-factor authentication required"}`, http.StatusUnauthorized)
+					return
+				}
 				status := http.StatusUnauthorized
 				if errors.Is(err, ErrForbidden) {
 					status = http.StatusForbidden
@@ -175,7 +181,10 @@ func (a *Authenticator) RequireMCP() func(http.Handler) http.Handler {
 					challenge += fmt.Sprintf(`, scope=%q`, a.MCPScope)
 				}
 				status := http.StatusUnauthorized
-				if errors.Is(err, ErrForbidden) {
+				var mfa *MFARequired
+				if errors.As(err, &mfa) {
+					challenge += ", " + mfa.ChallengeParams()
+				} else if errors.Is(err, ErrForbidden) {
 					status = http.StatusForbidden
 					challenge += `, error="insufficient_scope"`
 				} else if r.Header.Get("Authorization") != "" {

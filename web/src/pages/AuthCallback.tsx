@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Logo } from '../components/Logo'
 import { Callout } from '../components/Callout'
@@ -9,11 +9,15 @@ import { completeLogin } from '../auth'
 export function AuthCallbackPage() {
   const navigate = useNavigate()
   const [error, setError] = useState<string>()
+  const exchange = useRef<ReturnType<typeof completeLogin> | null>(null)
   useEffect(() => {
     let cancelled = false
-    completeLogin()
-      .then((to) => {
-        if (!cancelled) navigate(to, { replace: true })
+    // The code and PKCE verifier are single-use, including across Strict Mode's effect replay.
+    exchange.current ??= completeLogin()
+    exchange.current
+      .then(({ to, notice }) => {
+        if (cancelled) return
+        navigate(to, { replace: true, state: notice ? { enrollmentNotice: notice } : null })
       })
       .catch((e: unknown) => {
         if (!cancelled) setError(e instanceof Error ? e.message : String(e))

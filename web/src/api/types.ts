@@ -15,6 +15,7 @@ export type APIKeyScope = 'api:read' | 'api:edit' | 'mcp:execute' | 'mcp:edit'
 
 export interface ConfigDTO {
   devMode: boolean
+  oidcRequiredAcr?: string
   oidcIssuer?: string
   oidcClientId?: string
   publicBaseUrl: string
@@ -24,6 +25,7 @@ export interface ConfigDTO {
 }
 
 export interface MeDTO {
+  mfaVerified?: boolean
   userId: string
   subject: string
   /** 'oidc' | 'apikey' | 'dev' */

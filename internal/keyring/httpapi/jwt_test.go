@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
@@ -48,6 +47,11 @@ func makeJWT(t *testing.T, claims map[string]any) string {
 
 func newJWTHarness(t *testing.T) *harness {
 	t.Helper()
+	return newJWTHarnessWithACR(t, "")
+}
+
+func newJWTHarnessWithACR(t *testing.T, acr string) *harness {
+	t.Helper()
 	h := newHarness(t)
 	// Rebuild the server with an injected verifier + auth on.
 	kek, _ := crypto.NewLocalKekProvider("local:v1", map[string]string{"local:v1": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="})
@@ -56,6 +60,7 @@ func newJWTHarness(t *testing.T) *harness {
 	resolver := manifests.NewResolver(h.ms, loader)
 	auditLog := audit.NewLog(100, nil, nil)
 	deps := Deps{
+		OIDC:         OIDCConfig{RequiredACR: acr},
 		APIKeys:      service.NewAPIKeyService(h.ms, cipher, auditLog),
 		AccessKeys:   service.NewAccessKeyService(h.ms, auditLog),
 		OAuthConfigs: service.NewOAuthConfigService(h.ms, cipher, auditLog, resolver),
@@ -133,10 +138,29 @@ func TestJWTBadIssuerRejected(t *testing.T) {
 
 // Ensure the access-key path still wins when both could apply.
 func TestAccessKeyStillWorksWithVerifier(t *testing.T) {
-	h := newJWTHarness(t)
-	hash := sha256.Sum256([]byte(h.secret))
-	_ = hash
+	h := newJWTHarnessWithACR(t, "mfa")
+	if rec := bearer(h, t, "/api/v1/api-keys", h.secret); rec.Code != 200 {
+		t.Fatalf("bearer access key: %d", rec.Code)
+	}
 	if rec := h.do(t, "GET", "/api/v1/api-keys", nil, true); rec.Code != 200 {
 		t.Fatalf("access key %d", rec.Code)
+	}
+}
+
+func TestKeyringRequiredACR(t *testing.T) {
+	h := newJWTHarnessWithACR(t, "mfa")
+	claims := map[string]any{"iss": testIssuer, "sub": uuid.NewString(), "aud": []string{"web"}, "azp": "web", "exp": time.Now().Add(time.Hour).Unix()}
+	for _, acr := range []any{nil, "password", 2, "mfa"} {
+		if acr != nil {
+			claims["acr"] = acr
+		}
+		rec := bearer(h, t, "/api/v1/api-keys", makeJWT(t, claims))
+		if acr == "mfa" {
+			if rec.Code != 200 {
+				t.Fatalf("verified token: %d", rec.Code)
+			}
+		} else if rec.Code != 401 || !strings.Contains(rec.Header().Get("WWW-Authenticate"), `acr_values="mfa"`) {
+			t.Fatalf("acr %v: %d %s", acr, rec.Code, rec.Body)
+		}
 	}
 }

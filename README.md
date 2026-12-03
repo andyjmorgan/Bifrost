@@ -64,6 +64,7 @@ Postgres needs pg_cron for the cache sweep in production; without it the worker'
 | `MCPGW_OIDC_ISSUER` | unset = dev mode | OIDC issuer for the UI and MCP bearer tokens |
 | `MCPGW_OIDC_WEB_CLIENT_ID` | `mcp-gateway-web` | SPA client id |
 | `MCPGW_OIDC_REQUIRED_ROLE` | `mcp-gateway-operator` | realm role required to sign in |
+| `MCPGW_OIDC_REQUIRED_ACR` | empty | exact authentication level required in OIDC access tokens by the gateway and keyring. Set this after configuring MFA in Keycloak |
 | `MCPGW_TOOLS_CACHE_TTL` | `5m` | tools and initialize cache lifetime; `0` disables |
 | `MCPGW_REFRESH_INTERVAL` | `4h` | worker cadence: the cache sweep and the audit retention purge. The keyring refreshes OAuth tokens, not the worker |
 | `MCPGW_REFRESH_LEEWAY` | `10m` | no longer used; still read, so a deployment that sets it keeps starting |
@@ -75,6 +76,18 @@ Postgres needs pg_cron for the cache sweep in production; without it the worker'
 | `MCPGW_CONNECT_LISTEN_ADDR` | `:50051` | where the Connect API listens, apart from `MCPGW_LISTEN_ADDR` |
 
 Dev mode (no `MCPGW_OIDC_ISSUER`) treats every request as the user `dev` (`MCPGW_DEV_OWNER`), so the UI and API work without a login. An `X-Dev-User: <name>` header makes the request come from another local user, which is enough to try grants with two people.
+
+### Two-factor authentication
+
+Signed-in users can open **Account → Profile → Two-factor authentication** to add an authenticator app or security key. Bifrost opens the enrollment prompt at the configured Keycloak issuer and returns the user to Profile when they finish or cancel. Keycloak holds the credentials. Bifrost shows a verified session only when the gateway has checked the required level in the signed access token.
+
+1. In Keycloak, enable **Configure OTP** and **Webauthn Register** under **Authentication → Required actions**. Users can enroll from Bifrost before enforcement is enabled. [Keycloak application-initiated actions](https://www.keycloak.org/docs/latest/server_admin/#con-aia_server_administration_guide)
+2. Configure a step-up browser flow for the Bifrost clients. Map an ACR such as `urn:bifrost:mfa` to level 2. Under a **Condition – Level of Authentication** subflow for level 2, require a second factor. For a choice of OTP or WebAuthn, require a subflow with those alternatives and an enrollment path for accounts with no factor. [Keycloak step-up flow](https://www.keycloak.org/docs/latest/server_admin/#_step-up-flow)
+3. For social sign-in, keep **Identity Provider Redirector** in the browser flow so the app’s provider buttons work. Configure each broker’s **Post login flow** with the level-2 condition and second factor. This lets Keycloak record the achieved level after the upstream provider signs the person in. [Broker post-login flow](https://www.keycloak.org/docs/latest/server_admin/#_identity_broker_post_login_flow)
+4. Configure the clients’ **acr** client scope to include the achieved level in access tokens. Set the client’s default ACR for device login and other clients that do not request a level themselves. Verify that sign-in with a second factor yields the mapped value and password-only sign-in yields a different value. If the keyring uses a separate issuer, configure the same MFA value there. Token exchange must preserve the achieved level on tokens used to call Bifrost.
+5. Set `MCPGW_OIDC_REQUIRED_ACR=urn:bifrost:mfa` (or your mapped value) and restart all Bifrost replicas. The web client requests that value on sign-in. The REST, MCP, Connect and keyring APIs reject OIDC tokens with a missing or different value. Existing browser sessions with a lower level will be asked to sign in again.
+
+Gateway API keys (`mcpg_`) and keyring access keys (`dwv_`) continue to authenticate with their existing scopes. Key management in a verified browser session uses ordinary session authentication.
 
 ## Registering servers
 
