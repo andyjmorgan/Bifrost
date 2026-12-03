@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowUpRight, Database, FileKey, KeyRound, Lock, Pencil, Plug, RefreshCw, RotateCw, Server, ShieldCheck, Terminal, Trash2, UserRound, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, Database, FileKey, KeyRound, Lock, Pencil, Plug, RefreshCw, Server, ShieldCheck, Terminal, Trash2, UserRound, type LucideIcon } from 'lucide-react'
 import { Button } from '../ui/components/button'
 import { Input } from '../ui/components/input'
 import { Textarea } from '../ui/components/textarea'
@@ -29,6 +29,7 @@ import { useMe } from '../me'
 import { keyring, type OAuthAccount, type OAuthProvider, type SaveSecretInput, type Secret, type SecretKind } from '../api/keyring'
 import { absoluteTime, cn, relativeTime } from '../lib'
 import { AddButton } from '../components/AddButton'
+import { RefreshButton } from '../components/RefreshButton'
 
 const PAGE_SIZE = 10
 
@@ -360,9 +361,7 @@ function CredentialList({ view }: { view: View }) {
             <AddButton what="secret" onClick={newSecret} />
           ) : (
             <>
-              <Button variant="secondary" onClick={refresh} disabled={refreshing}>
-                <RotateCw className={cn(refreshing && 'animate-spin')} /> Refresh
-              </Button>
+              <RefreshButton onClick={refresh} busy={refreshing} />
               <AddButton what="OAuth account" to={CONNECT_ROUTE} />
             </>
           )
