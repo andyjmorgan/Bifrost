@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Activity, RotateCw, X } from 'lucide-react'
 import { Button } from '../../ui/components/button'
@@ -8,7 +8,6 @@ import { PageHeader } from '../../components/PageHeader'
 import { Cell, ListBar, ListCard, ListEmpty, ListHead, ListPager, ListRow, ListRows } from '../../components/ListCard'
 import { StatusPill } from '../../components/StatusPill'
 import { Callout } from '../../components/Callout'
-import { tabPanelProps } from '../../components/Tabs'
 import { errorMessage } from '../../api'
 import { keyring, type KeyringAuditEvent } from '../../api/keyring'
 import { absoluteTime, cn, relativeTime } from '../../lib'
@@ -46,15 +45,14 @@ function accessKey(e: KeyringAuditEvent): string {
 }
 
 /**
- * The keyring's audit trail: every credential read, token refresh and sign-in. The second tab of
- * the Audit page; `tabs` is that page's tab strip. Filters and paging live in the URL beside
- * `tab=keyring`, so a reload or a link lands on the same view.
+ * The keyring's audit trail on /audit/keyring: every credential read, token refresh and sign-in.
+ * Filters and paging live in the URL, so a reload or a link lands on the same view.
  *
  * `requestId` narrows the list to the rows written for one gateway request; the gateway's trail
  * links here with it. A person sees their own rows only, so a credential held for a server shows
  * on the gateway's event and not here.
  */
-export function KeyringAudit({ tabs }: { tabs: ReactNode }) {
+export function KeyringAuditPage() {
   const [params, setParams] = useSearchParams()
   const type = params.get('type') ?? ''
   const outcome = params.get('outcome') ?? ''
@@ -88,7 +86,7 @@ export function KeyringAudit({ tabs }: { tabs: ReactNode }) {
   // Changing a filter goes back to the first page.
   const filters = { type, outcome, requestId }
   const apply = (next: typeof filters, nextOffset = 0) => {
-    const p = new URLSearchParams({ tab: 'keyring' })
+    const p = new URLSearchParams()
     if (next.type) p.set('type', next.type)
     if (next.outcome) p.set('outcome', next.outcome)
     if (next.requestId) p.set('requestId', next.requestId)
@@ -102,7 +100,7 @@ export function KeyringAudit({ tabs }: { tabs: ReactNode }) {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Observe"
-        title="Audit"
+        title="Keyring audit"
         description="Every secret read, token refresh, change, removal and sign-in on the keyring, newest first. Each entry names the access key or user and where the request came from. No entry ever carries a secret."
         actions={
           <Button variant="secondary" onClick={load} disabled={busy}>
@@ -111,11 +109,9 @@ export function KeyringAudit({ tabs }: { tabs: ReactNode }) {
         }
       />
 
-      {tabs}
-
       {error && <Callout tone="danger">{error}</Callout>}
 
-      <ListCard {...tabPanelProps('keyring')}>
+      <ListCard>
         <ListBar>
           <span>
             {total.toLocaleString()} {total === 1 ? 'event' : 'events'}

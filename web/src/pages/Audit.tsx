@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { Activity, ChevronRight, RotateCw, Waypoints, X } from 'lucide-react'
 import { TraceView } from '../components/TraceView'
 import { Button } from '../ui/components/button'
@@ -12,8 +12,7 @@ import { Cell, ListBar, ListCard, ListEmpty, ListHead, ListPager, ListRow, ListR
 import { StatusPill, type Tone } from '../components/StatusPill'
 import { Callout } from '../components/Callout'
 import { BodyViewer, findUnavailable } from '../components/PayloadViewer'
-import { Tabs, tabPanelProps } from '../components/Tabs'
-import { KeyringAudit, prettyType, target as keyringTarget } from './keyring/Audit'
+import { prettyType, target as keyringTarget } from './keyring/Audit'
 import { keyringEnabled } from '../keyring'
 import { useMe } from '../me'
 import {
@@ -60,33 +59,27 @@ function readFilters(p: URLSearchParams): Filters {
   }
 }
 
-type TabKey = 'gateway' | 'keyring'
+/** Where the keyring's audit trail lives: its own page beside the MCP one. */
+export const KEYRING_AUDIT_ROUTE = '/audit/keyring'
 
 /**
- * Two trails once the gateway has a keyring: the gateway's own (MCP requests and upstream hops)
- * and the keyring's (credential reads, token refreshes, sign-ins). They record different things in
- * different shapes, so they are two tabs. Without a keyring there is one trail and no tab strip.
+ * The MCP audit trail on /audit: requests through the front door and the upstream hops they caused.
+ * The keyring's trail (credential reads, token refreshes, sign-ins) records different things in a
+ * different shape, so it is a page of its own at /audit/keyring. A link from before the split,
+ * /audit?tab=keyring&…, lands there with its filters.
  */
 export function AuditPage() {
-  const [params, setParams] = useSearchParams()
-  const withKeyring = keyringEnabled()
-  const tab: TabKey = withKeyring && params.get('tab') === 'keyring' ? 'keyring' : 'gateway'
-  const tabs = withKeyring ? (
-    <Tabs<TabKey>
-      label="Audit trail"
-      value={tab}
-      // Each trail has its own filters, so switching starts the other one clean.
-      onChange={(next) => setParams(next === 'keyring' ? { tab: 'keyring' } : {})}
-      tabs={[
-        { key: 'gateway', label: 'MCP' },
-        { key: 'keyring', label: 'Keyring' },
-      ]}
-    />
-  ) : null
-  return tab === 'keyring' ? <KeyringAudit tabs={tabs} /> : <GatewayAudit tabs={tabs} />
+  const [params] = useSearchParams()
+  if (params.get('tab') === 'keyring') {
+    const rest = new URLSearchParams(params)
+    rest.delete('tab')
+    const qs = rest.toString()
+    return <Navigate to={keyringEnabled() ? `${KEYRING_AUDIT_ROUTE}${qs ? `?${qs}` : ''}` : '/audit'} replace />
+  }
+  return <GatewayAudit />
 }
 
-function GatewayAudit({ tabs }: { tabs: ReactNode }) {
+function GatewayAudit() {
   const [params, setParams] = useSearchParams()
   const filters = useMemo(() => readFilters(params), [params])
   const offset = Number(params.get('offset')) || 0
@@ -141,7 +134,7 @@ function GatewayAudit({ tabs }: { tabs: ReactNode }) {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Observe"
-        title="Audit"
+        title="MCP audit"
         description="Every request through the front door and every upstream hop it caused, with the exchange bodies kept for inspection."
         actions={
           <Button variant="secondary" onClick={load} disabled={busy}>
@@ -149,8 +142,6 @@ function GatewayAudit({ tabs }: { tabs: ReactNode }) {
           </Button>
         }
       />
-
-      {tabs}
 
       {error && <Callout tone="danger">{error}</Callout>}
 
@@ -164,7 +155,7 @@ function GatewayAudit({ tabs }: { tabs: ReactNode }) {
         </Callout>
       )}
 
-      <ListCard {...tabPanelProps('gateway', !!tabs)}>
+      <ListCard>
         <ListBar className="items-end">
           <span className="pb-2.5">
             {total.toLocaleString()} {total === 1 ? 'event' : 'events'}
@@ -446,7 +437,7 @@ function CredentialsUsed({ eventId }: { eventId: string }) {
         <h3 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Credentials used</h3>
         {mine && (
           <Link
-            to={`/audit?tab=keyring&requestId=${encodeURIComponent(used.requestId)}`}
+            to={`${KEYRING_AUDIT_ROUTE}?requestId=${encodeURIComponent(used.requestId)}`}
             className="text-xs underline decoration-accent/60 underline-offset-[3px] hover:text-accent"
           >
             Open in the keyring trail

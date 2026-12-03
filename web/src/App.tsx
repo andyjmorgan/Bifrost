@@ -15,6 +15,7 @@ import { ApiKeysPage } from './pages/ApiKeys'
 import { PortalPage } from './pages/Portal'
 import { GetStartedPage } from './pages/GetStarted'
 import { AuditPage } from './pages/Audit'
+import { KeyringAuditPage } from './pages/keyring/Audit'
 import { ProfilePage } from './pages/Profile'
 import { OAuthAccountsPage, SecretsPage } from './pages/Secrets'
 import { ConnectPage } from './pages/Connect'
@@ -94,6 +95,7 @@ export function App() {
           {keyringEnabled() && (
             <>
               <Route path="/secrets" element={<SecretsPage />} />
+              <Route path="/audit/keyring" element={<KeyringAuditPage />} />
               <Route path="/oauth-accounts" element={<OAuthAccountsPage />} />
               <Route path="/connect" element={<ConnectPage />} />
               <Route path="/providers" element={<ProvidersPage />} />
