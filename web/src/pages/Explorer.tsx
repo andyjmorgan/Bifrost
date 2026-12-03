@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { toast } from 'sonner'
-import { Braces, Compass, FileText, ListTree, MessageSquareText, Play, Sparkles, Wrench } from 'lucide-react'
+import { Braces, Compass, FileText, MessageSquareText, Play, Radar, Sparkles, Wrench } from 'lucide-react'
 import { Button } from '../ui/components/button'
 import { Input } from '../ui/components/input'
 import { Switch } from '../ui/components/switch'
@@ -17,10 +16,10 @@ import { FormField } from '../components/FormField'
 import { Tabs, TabPanel, type Tab } from '../components/Tabs'
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../ui/components/sheet'
 import { SchemaForm, initialDraft, toArguments, type Draft } from '../components/SchemaForm'
-import { api, errorMessage, type APIKeyDTO, type CallToolResult, type E2EResult, type ListToolsResult, type MCPTool, type PortalServerDTO, type TaskInputRequest, type TaskResult } from '../api'
+import { api, errorMessage, type APIKeyDTO, type CallToolResult, type E2EResult, type ListPromptsResult, type ListResourceTemplatesResult, type ListResourcesResult, type ListSkillsResult, type ListToolsResult, type MCPTool, type PortalServerDTO, type TaskInputRequest, type TaskResult } from '../api'
 import { cn } from '../lib'
 import { useMe } from '../me'
-import { Definition, JsonView, ListOutcome, MUX, RequestLink, StreamPanel, TargetFields, TextOrJson, UnavailableCallout, collect, type StreamEvent } from './explorer/shared'
+import { Definition, JsonView, MUX, RequestLink, StreamPanel, TargetFields, TextOrJson, UnavailableCallout, collect, type StreamEvent } from './explorer/shared'
 import { PromptsTab } from './explorer/PromptsTab'
 import { ResourcesTab } from './explorer/ResourcesTab'
 import { SkillsTab } from './explorer/SkillsTab'
@@ -32,29 +31,62 @@ const KEY_STORAGE = 'mcpgw-explorer-key'
 const TASK_STORAGE = 'mcpgw-explorer-task'
 
 type TabKey = 'tools' | 'prompts' | 'resources' | 'skills'
-const TABS: Tab<TabKey>[] = [
+const SURFACES: { key: TabKey; label: string; icon: ReactNode }[] = [
   { key: 'tools', label: 'Tools', icon: <Wrench className="size-4" /> },
   { key: 'prompts', label: 'Prompts', icon: <MessageSquareText className="size-4" /> },
   { key: 'resources', label: 'Resources', icon: <FileText className="size-4" /> },
   { key: 'skills', label: 'Skills', icon: <Sparkles className="size-4" /> },
 ]
 
-/** Props every tab gets: the shared route/key and a renderer for the shared route/key selects. */
+/** Props every tab gets: the route and key the page discovered with. */
 export interface TabProps {
   route: string
   keyId: string
-  fields: (routeHint: string) => ReactNode
+}
+
+/** What one discovery run found on a route: each list call's result, failures included. */
+interface Discovery {
+  tools: E2EResult<ListToolsResult>
+  prompts: E2EResult<ListPromptsResult>
+  resources: E2EResult<ListResourcesResult>
+  templates: E2EResult<ListResourceTemplatesResult>
+  /** Skills are served on a direct route only, so the mux never asks. */
+  skills?: E2EResult<ListSkillsResult>
+}
+
+/** A list call that throws still yields a result, so one failing surface never hides the others. */
+async function settle<T>(call: () => Promise<E2EResult<T>>): Promise<E2EResult<T>> {
+  try {
+    return await call()
+  } catch (e) {
+    return { ok: false, latencyMs: 0, endpoint: '', error: errorMessage(e) }
+  }
+}
+
+/** A server that does not implement a list method answers "method not found"; that is not a failure worth showing. */
+const unsupported = (r?: E2EResult) => !!r && !r.ok && /method not found|-32601|not supported|unsupported/i.test(r.error ?? '')
+
+function countOf(d: Discovery, key: TabKey): number {
+  switch (key) {
+    case 'tools':
+      return d.tools.result?.tools?.length ?? 0
+    case 'prompts':
+      return d.prompts.result?.prompts?.length ?? 0
+    case 'resources':
+      return (d.resources.result?.resources?.length ?? 0) + (d.templates.result?.resourceTemplates?.length ?? 0)
+    case 'skills':
+      return d.skills?.result?.skills?.length ?? 0
+  }
 }
 
 // The explorer drives the gateway through its own front door, exactly as an agent would: your own
-// session (or an API key you pick) authenticates, the route picks the mux or one server's slug, and every exchange lands
-// in the audit trail with a request id we can link to. Route and key are shared across the
-// Tools, Prompts and Resources tabs; each tab keeps its own results while you switch.
+// session (or an API key you pick) authenticates, the route picks the mux or one server's slug, and
+// every exchange lands in the audit trail with a request id we can link to. Picking a route discovers
+// it: every list call runs at once, and only the surfaces the server actually offers get a tab.
 export function ExplorerPage() {
   const [params, setParams] = useSearchParams()
   const route = params.get('route') || MUX
   const tabParam = params.get('tab')
-  const tab: TabKey = tabParam === 'prompts' || tabParam === 'resources' || tabParam === 'skills' ? tabParam : 'tools'
   const [held, setHeld] = useState<PortalServerDTO[]>([])
   const [keys, setKeys] = useState<APIKeyDTO[]>([])
   const [keyId, setKeyId] = useState<string>(() => {
@@ -66,6 +98,20 @@ export function ExplorerPage() {
   })
   const [keysLoaded, setKeysLoaded] = useState(false)
   const [loadError, setLoadError] = useState<string>()
+  const [search, setSearch] = useState(() => {
+    try {
+      return sessionStorage.getItem(SEARCH_STORAGE) === '1'
+    } catch {
+      return false
+    }
+  })
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(SEARCH_STORAGE, search ? '1' : '0')
+    } catch {
+      // ignore
+    }
+  }, [search])
 
   useEffect(() => {
     Promise.all([api.portal(), api.apiKeys.list()])
@@ -108,61 +154,146 @@ export function ExplorerPage() {
     setParams(p, { replace: true })
   }
   const setRoute = (r: string) => setParam('route', r === MUX ? undefined : r)
-  const setTab = (t: TabKey) => setParam('tab', t === 'tools' ? undefined : t)
+
+  // Discovery: every list call at once. A run number keys the tabs, so a new run starts them fresh,
+  // and a late answer from an earlier run is dropped.
+  const [discovery, setDiscovery] = useState<Discovery>()
+  const [discovering, setDiscovering] = useState(false)
+  const [run, setRun] = useState(0)
+  const runRef = useRef(0)
+  const discover = useCallback(async () => {
+    const id = ++runRef.current
+    setDiscovering(true)
+    setDiscovery(undefined)
+    const input = { apiKeyId: keyId || undefined }
+    const [tools, prompts, resources, templates, skills] = await Promise.all([
+      settle(() => api.e2e.listTools(route, { ...input, search })),
+      settle(() => api.e2e.listPrompts(route, input)),
+      settle(() => api.e2e.listResources(route, input)),
+      settle(() => api.e2e.listResourceTemplates(route, input)),
+      route === MUX ? Promise.resolve(undefined) : settle(() => api.e2e.listSkills(route, input)),
+    ])
+    if (id !== runRef.current) return
+    setDiscovery({ tools, prompts, resources, templates, skills })
+    setRun(id)
+    setDiscovering(false)
+  }, [route, keyId, search])
+  // Wait for the keys so a remembered key that is no longer usable is dropped before the first run.
+  useEffect(() => {
+    if (keysLoaded) void discover()
+  }, [keysLoaded, discover])
+
+  const supported = discovery ? SURFACES.filter((s) => countOf(discovery, s.key) > 0) : []
+  const tabs: Tab<TabKey>[] = supported.map((s) => ({ ...s, count: countOf(discovery!, s.key) }))
+  const tab: TabKey | undefined = supported.find((s) => s.key === tabParam)?.key ?? supported[0]?.key
+  const setTab = (t: TabKey) => setParam('tab', t)
+
+  // Failures other than "this server does not do that", one line per list call.
+  const failures: [string, E2EResult][] = []
+  if (discovery) {
+    const calls: [string, E2EResult | undefined][] = [
+      ['tools/list', discovery.tools],
+      ['prompts/list', discovery.prompts],
+      ['resources/list', discovery.resources],
+      ['resources/templates', discovery.templates],
+      ['skills/list', discovery.skills],
+    ]
+    for (const [method, r] of calls) if (r && !r.ok && !unsupported(r)) failures.push([method, r])
+  }
 
   // Only slugs the caller can actually reach: enabled servers.
   const routes = held.filter((x) => x.enabled)
-  const fields = (routeHint: string) => (
-    <TargetFields route={route} onRouteChange={setRoute} routeHint={routeHint} keyId={keyId} onKeyChange={setKeyId} servers={routes} keys={usableKeys} />
-  )
-  // Keying each tab by route resets its listing and selection when the route changes.
-  const props: TabProps = { route, keyId, fields }
+  const key = `${route}|${keyId}|${run}`
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        eyebrow="Gateway"
-        title="Explorer"
-      />
-
-      <Tabs tabs={TABS} value={tab} onChange={setTab} label="Explorer surface" />
+      <PageHeader eyebrow="Gateway" title="Explorer" />
 
       {loadError && <Callout tone="danger">{loadError}</Callout>}
 
-      {/* All three panels stay mounted (inactive ones hidden) so switching tabs keeps each tab's results. */}
-      <TabPanel tabKey="tools" className={cn(tab !== 'tools' && 'hidden')}>
-        <ToolsTab key={route} {...props} />
-      </TabPanel>
-      <TabPanel tabKey="prompts" className={cn(tab !== 'prompts' && 'hidden')}>
-        <PromptsTab key={route} {...props} />
-      </TabPanel>
-      <TabPanel tabKey="resources" className={cn(tab !== 'resources' && 'hidden')}>
-        <ResourcesTab key={route} {...props} />
-      </TabPanel>
-      <TabPanel tabKey="skills" className={cn(tab !== 'skills' && 'hidden')}>
-        <SkillsTab key={route} {...props} />
-      </TabPanel>
+      <div className="rounded-2xl border border-border bg-card p-5">
+        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] md:items-end">
+          <TargetFields
+            route={route}
+            onRouteChange={setRoute}
+            routeHint={route === MUX ? 'Everything you hold, each item tagged with its server.' : 'One server, directly.'}
+            keyId={keyId}
+            onKeyChange={setKeyId}
+            servers={routes}
+            keys={usableKeys}
+          />
+          <FormField label="Search mode" hint="tools/list with search.">
+            <div className="flex h-10 items-center">
+              <Switch checked={search} onCheckedChange={setSearch} aria-label="Search mode" />
+            </div>
+          </FormField>
+          <Button variant="primary" onClick={() => void discover()} disabled={discovering || !keysLoaded} className="md:mb-[26px]">
+            <Radar /> {discovering ? 'Discovering…' : 'Discover'}
+          </Button>
+        </div>
+        {failures.length > 0 && (
+          <Callout tone="danger" className="mt-4 text-xs leading-5">
+            <ul className="space-y-0.5">
+              {failures.map(([method, r]) => (
+                <li key={method} className="break-words">
+                  <span className="font-mono">{method}</span> failed: <span className="font-mono">{r.error}</span>
+                  {r.requestId && (
+                    <>
+                      {' '}
+                      <RequestLink id={r.requestId} />
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Callout>
+        )}
+      </div>
+
+      {discovering && !discovery ? (
+        <ListCard>
+          <ListEmpty icon={Radar} title="Discovering…" hint="Listing tools, prompts, resources and skills." />
+        </ListCard>
+      ) : discovery && !tab ? (
+        <ListCard>
+          <ListEmpty icon={Compass} title="Nothing to explore" hint="This route offered no tools, prompts, resources or skills to this caller." />
+        </ListCard>
+      ) : (
+        discovery &&
+        tab && (
+          <>
+            <Tabs tabs={tabs} value={tab} onChange={setTab} label="Explorer surface" />
+            {/* Panels stay mounted (inactive ones hidden) so switching tabs keeps each tab's selection. */}
+            {supported.some((s) => s.key === 'tools') && (
+              <TabPanel tabKey="tools" className={cn(tab !== 'tools' && 'hidden')}>
+                <ToolsTab key={key} route={route} keyId={keyId} search={search} initial={discovery.tools} />
+              </TabPanel>
+            )}
+            {supported.some((s) => s.key === 'prompts') && (
+              <TabPanel tabKey="prompts" className={cn(tab !== 'prompts' && 'hidden')}>
+                <PromptsTab key={key} route={route} keyId={keyId} initial={discovery.prompts} />
+              </TabPanel>
+            )}
+            {supported.some((s) => s.key === 'resources') && (
+              <TabPanel tabKey="resources" className={cn(tab !== 'resources' && 'hidden')}>
+                <ResourcesTab key={key} route={route} keyId={keyId} initial={{ resources: discovery.resources, templates: discovery.templates }} />
+              </TabPanel>
+            )}
+            {supported.some((s) => s.key === 'skills') && (
+              <TabPanel tabKey="skills" className={cn(tab !== 'skills' && 'hidden')}>
+                <SkillsTab key={key} route={route} keyId={keyId} initial={discovery.skills} />
+              </TabPanel>
+            )}
+          </>
+        )
+      )}
     </div>
   )
 }
 
-function ToolsTab({ route, keyId, fields }: TabProps) {
-  const [search, setSearch] = useState(() => {
-    try {
-      return sessionStorage.getItem(SEARCH_STORAGE) === '1'
-    } catch {
-      return false
-    }
-  })
-  useEffect(() => {
-    try {
-      sessionStorage.setItem(SEARCH_STORAGE, search ? '1' : '0')
-    } catch {
-      // ignore
-    }
-  }, [search])
-  const [listing, setListing] = useState(false)
-  const [listResult, setListResult] = useState<E2EResult<ListToolsResult>>()
+/** One route's tools, as discovery listed them (`initial`), each callable with a form built from its schema. */
+function ToolsTab({ route, keyId, search, initial }: TabProps & { search: boolean; initial?: E2EResult<ListToolsResult> }) {
+  const listResult = initial
   const [filter, setFilter] = useState('')
   const [selectedName, setSelectedName] = useState<string>()
   const [draft, setDraft] = useState<Draft>({})
@@ -193,7 +324,6 @@ function ToolsTab({ route, keyId, fields }: TabProps) {
   const [formError, setFormError] = useState<string>()
   const [raw, setRaw] = useState(false)
   // Notifications streamed from the upstream during the current list/call.
-  const [listEvents, setListEvents] = useState<StreamEvent[]>([])
   const [callEvents, setCallEvents] = useState<StreamEvent[]>([])
 
   const tools = listResult?.result?.tools ?? []
@@ -202,23 +332,6 @@ function ToolsTab({ route, keyId, fields }: TabProps) {
     return q ? tools.filter((t) => t.name.toLowerCase().includes(q) || t.description?.toLowerCase().includes(q)) : tools
   }, [tools, filter])
   const selected: MCPTool | undefined = tools.find((t) => t.name === selectedName)
-
-  const listTools = async () => {
-    setListing(true)
-    setListResult(undefined)
-    setSelectedName(undefined)
-    setCallResult(undefined)
-    setListEvents([])
-    try {
-      const r = await api.e2e.listTools(route, { apiKeyId: keyId || undefined, search }, collect(setListEvents))
-      setListResult(r)
-      if (!r.ok) toast.error('tools/list failed', { description: r.error })
-    } catch (e) {
-      toast.error('tools/list failed', { description: errorMessage(e) })
-    } finally {
-      setListing(false)
-    }
-  }
 
   const pick = (t: MCPTool) => {
     setSelectedName(t.name)
@@ -272,22 +385,7 @@ function ToolsTab({ route, keyId, fields }: TabProps) {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-border bg-card p-5">
-        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] md:items-end">
-          {fields(route === MUX ? 'Tool names are prefixed slug__tool.' : 'Direct route: tool names are unprefixed.')}
-          <FormField label="Search mode" hint={search ? 'tool_search, list_tools, execute_tool.' : 'Flat list of every tool.'}>
-            <div className="flex h-10 items-center">
-              <Switch checked={search} onCheckedChange={setSearch} aria-label="Search mode" />
-            </div>
-          </FormField>
-          <Button variant="primary" onClick={listTools} disabled={listing} className="md:mb-[26px]">
-            <ListTree /> {listing ? 'Listing…' : 'List tools'}
-          </Button>
-        </div>
-        {(listing || listEvents.length > 0) && <StreamPanel events={listEvents} busy={listing} className="mt-4" />}
-        {listResult && <ListOutcome result={listResult} method="tools/list" />}
-        {listResult?.ok && <UnavailableCallout result={listResult.result} what="tools" className="mt-4" />}
-      </div>
+      {listResult?.ok && <UnavailableCallout result={listResult.result} what="tools" />}
 
       <ListCard>
         <ListBar>

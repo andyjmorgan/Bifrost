@@ -1,6 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { toast } from 'sonner'
-import { Braces, BookOpen, FileText, ListTree, Variable } from 'lucide-react'
+import { Braces, BookOpen, FileText, Variable } from 'lucide-react'
 import { Button } from '../../ui/components/button'
 import { Input } from '../../ui/components/input'
 import { Badge } from '../../ui/components/badge'
@@ -21,7 +20,7 @@ import {
   type ReadResourceResult,
 } from '../../api'
 import type { TabProps } from '../Explorer'
-import { BinaryNote, Definition, JsonView, ListOutcome, MUX, ResourceText, ResultHead, StreamPanel, UnavailableCallout, base64Bytes, collect, formatBytes, type StreamEvent } from './shared'
+import { BinaryNote, Definition, JsonView, MUX, ResourceText, ResultHead, StreamPanel, UnavailableCallout, base64Bytes, collect, formatBytes, type StreamEvent } from './shared'
 
 const SERVER_META_KEY = 'ai.andrewmorgan.bifrost/server'
 
@@ -33,12 +32,13 @@ function ownerOf(meta?: Record<string, unknown>): string | undefined {
 /** What the sheet is open on: a listed resource, a template to fill in, or a URI typed at the top of the tab. */
 type Selection = { kind: 'resource'; resource: MCPResource } | { kind: 'template'; template: MCPResourceTemplate } | { kind: 'uri' }
 
-export function ResourcesTab({ route, keyId, fields }: TabProps) {
-  const [listing, setListing] = useState(false)
-  const [resResult, setResResult] = useState<E2EResult<ListResourcesResult>>()
-  const [tplResult, setTplResult] = useState<E2EResult<ListResourceTemplatesResult>>()
-  const [resEvents, setResEvents] = useState<StreamEvent[]>([])
-  const [tplEvents, setTplEvents] = useState<StreamEvent[]>([])
+export function ResourcesTab({
+  route,
+  keyId,
+  initial,
+}: TabProps & { initial: { resources?: E2EResult<ListResourcesResult>; templates?: E2EResult<ListResourceTemplatesResult> } }) {
+  const resResult = initial.resources
+  const tplResult = initial.templates
   const [filter, setFilter] = useState('')
   const [directUri, setDirectUri] = useState('')
   const [selection, setSelection] = useState<Selection>()
@@ -63,35 +63,6 @@ export function ResourcesTab({ route, keyId, fields }: TabProps) {
     [templates, q],
   )
   const total = resources.length + templates.length
-
-  const list = async () => {
-    setListing(true)
-    setResResult(undefined)
-    setTplResult(undefined)
-    setSelection(undefined)
-    setReadResult(undefined)
-    setResEvents([])
-    setTplEvents([])
-    const run = async <T,>(method: string, call: () => Promise<E2EResult<T>>, set: (r: E2EResult<T>) => void) => {
-      try {
-        const r = await call()
-        set(r)
-        if (!r.ok) toast.error(`${method} failed`, { description: r.error })
-      } catch (e) {
-        // Keep a result so the outcome line and Callout show; the list call itself never reached the gateway.
-        set({ ok: false, latencyMs: 0, endpoint: '', error: errorMessage(e) })
-        toast.error(`${method} failed`, { description: errorMessage(e) })
-      }
-    }
-    try {
-      await Promise.all([
-        run('resources/list', () => api.e2e.listResources(route, { apiKeyId: keyId || undefined }, collect(setResEvents)), setResResult),
-        run('resources/templates', () => api.e2e.listResourceTemplates(route, { apiKeyId: keyId || undefined }, collect(setTplEvents)), setTplResult),
-      ])
-    } finally {
-      setListing(false)
-    }
-  }
 
   const open = (s: Selection, initialUri: string, autoRead = false) => {
     setSelection(s)
@@ -125,14 +96,8 @@ export function ResourcesTab({ route, keyId, fields }: TabProps) {
   return (
     <div className="space-y-6">
       <div className="rounded-2xl border border-border bg-card p-5">
-        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
-          {fields(route === MUX ? 'Resources from every server; each shows its owning server.' : 'Direct route: one server’s resources.')}
-          <Button variant="primary" onClick={list} disabled={listing} className="md:mb-[26px]">
-            <ListTree /> {listing ? 'Listing…' : 'List resources'}
-          </Button>
-        </div>
         <form
-          className="mt-4 flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:items-end"
+          className="flex flex-col gap-2 sm:flex-row sm:items-end"
           onSubmit={(e) => {
             e.preventDefault()
             if (directUri.trim()) open({ kind: 'uri' }, directUri.trim(), true)
@@ -145,11 +110,6 @@ export function ResourcesTab({ route, keyId, fields }: TabProps) {
             <BookOpen /> Read
           </Button>
         </form>
-        {/* Two calls, two streams: each panel is followed by its own outcome line. */}
-        {(listing || resEvents.length > 0) && <StreamPanel events={resEvents} busy={listing && !resResult} label="resources/list" className="mt-4" />}
-        {resResult && <ListOutcome result={resResult} method="resources/list" />}
-        {(listing || tplEvents.length > 0) && <StreamPanel events={tplEvents} busy={listing && !tplResult} label="resources/templates" className="mt-4" />}
-        {tplResult && <ListOutcome result={tplResult} method="resources/templates" />}
         <UnavailableCallout result={[resResult?.ok && resResult.result, tplResult?.ok && tplResult.result]} what="resources" className="mt-4" />
       </div>
 

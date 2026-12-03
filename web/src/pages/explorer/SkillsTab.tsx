@@ -1,16 +1,14 @@
 import { useMemo, useState } from 'react'
-import { toast } from 'sonner'
-import { BookOpen, FileText, ListTree, Sparkles } from 'lucide-react'
+import { BookOpen, FileText, Sparkles } from 'lucide-react'
 import { Button } from '../../ui/components/button'
 import { Input } from '../../ui/components/input'
 import { ListBar, ListCard, ListEmpty, ListRow, ListRows, Primary } from '../../components/ListCard'
 import { MCPIcon, definitionIcons } from '../../components/MCPIcon'
 import { CapabilityInfo } from '../../components/servers/CapabilitySummary'
-import { Callout } from '../../components/Callout'
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../../ui/components/sheet'
 import { api, errorMessage, type E2EResult, type ListSkillsResult, type MCPSkill, type MCPSkillFile, type ReadResourceResult } from '../../api'
 import type { TabProps } from '../Explorer'
-import { Definition, ListOutcome, MUX, StreamPanel, collect, formatBytes, type StreamEvent } from './shared'
+import { Definition, StreamPanel, collect, formatBytes, type StreamEvent } from './shared'
 import { ReadResult } from './ResourcesTab'
 
 /**
@@ -25,9 +23,8 @@ const skillName = (s: MCPSkill) => s.frontmatter?.name ?? s.uri.split('/').slice
  * The skills extension on a direct route: skills/list as the client gets it, after the server's
  * skills/list.post rules, and each skill's files read with resources/read.
  */
-export function SkillsTab({ route, keyId, fields }: TabProps) {
-  const [listing, setListing] = useState(false)
-  const [listResult, setListResult] = useState<E2EResult<ListSkillsResult>>()
+export function SkillsTab({ route, keyId, initial }: TabProps & { initial?: E2EResult<ListSkillsResult> }) {
+  const listResult = initial
   const [filter, setFilter] = useState('')
   const [selectedUri, setSelectedUri] = useState<string>()
   const [fileUri, setFileUri] = useState<string>()
@@ -41,22 +38,6 @@ export function SkillsTab({ route, keyId, fields }: TabProps) {
     return q ? skills.filter((s) => [skillName(s), s.frontmatter?.description, s.uri].some((v) => v?.toLowerCase().includes(q))) : skills
   }, [skills, filter])
   const selected = skills.find((s) => s.uri === selectedUri)
-
-  const list = async () => {
-    setListing(true)
-    setListResult(undefined)
-    setSelectedUri(undefined)
-    try {
-      const r = await api.e2e.listSkills(route, { apiKeyId: keyId || undefined })
-      setListResult(r)
-      if (!r.ok) toast.error('skills/list failed', { description: r.error })
-    } catch (e) {
-      setListResult({ ok: false, latencyMs: 0, endpoint: '', error: errorMessage(e) })
-      toast.error('skills/list failed', { description: errorMessage(e) })
-    } finally {
-      setListing(false)
-    }
-  }
 
   const read = async (uri: string) => {
     setFileUri(uri)
@@ -79,21 +60,6 @@ export function SkillsTab({ route, keyId, fields }: TabProps) {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-border bg-card p-5">
-        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
-          {fields(route === MUX ? 'Skills are served on a direct route only: pick a server.' : 'skills/list, after the server’s skills/list.post rules.')}
-          <Button variant="primary" onClick={list} disabled={listing || route === MUX} className="md:mb-[26px]">
-            <ListTree /> {listing ? 'Listing…' : 'List skills'}
-          </Button>
-        </div>
-        {route === MUX && (
-          <Callout tone="info" className="mt-4">
-            The mux route does not serve the skills extension yet. Pick a server&rsquo;s direct route to list its skills.
-          </Callout>
-        )}
-        {listResult && <ListOutcome result={listResult} method="skills/list" />}
-      </div>
-
       <ListCard>
         <ListBar>
           <span>

@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
-import { toast } from 'sonner'
-import { Braces, ListTree, MessageSquareText, Play } from 'lucide-react'
+import { Braces, MessageSquareText, Play } from 'lucide-react'
 import { Button } from '../../ui/components/button'
 import { Input } from '../../ui/components/input'
 import { Badge } from '../../ui/components/badge'
@@ -12,7 +11,7 @@ import { FormField, FormSection } from '../../components/FormField'
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../../ui/components/sheet'
 import { api, errorMessage, type E2EResult, type GetPromptResult, type ListPromptsResult, type MCPPrompt, type MCPPromptContent } from '../../api'
 import type { TabProps } from '../Explorer'
-import { Definition, JsonView, ListOutcome, MUX, BinaryNote, ResourceText, ResultHead, StreamPanel, UnavailableCallout, base64Bytes, collect, type StreamEvent } from './shared'
+import { Definition, JsonView, MUX, BinaryNote, ResourceText, ResultHead, StreamPanel, UnavailableCallout, base64Bytes, collect, type StreamEvent } from './shared'
 
 /** Splits a mux name `slug__name` into its owning server and the bare name. */
 function splitMux(route: string, name: string): { server?: string; name: string } {
@@ -20,10 +19,9 @@ function splitMux(route: string, name: string): { server?: string; name: string 
   return sep > 0 ? { server: name.slice(0, sep), name: name.slice(sep + 2) } : { name }
 }
 
-export function PromptsTab({ route, keyId, fields }: TabProps) {
-  const [listing, setListing] = useState(false)
-  const [listResult, setListResult] = useState<E2EResult<ListPromptsResult>>()
-  const [listEvents, setListEvents] = useState<StreamEvent[]>([])
+/** One route's prompts, as discovery listed them (`initial`), each fetched with prompts/get. */
+export function PromptsTab({ route, keyId, initial }: TabProps & { initial?: E2EResult<ListPromptsResult> }) {
+  const listResult = initial
   const [filter, setFilter] = useState('')
   const [selectedName, setSelectedName] = useState<string>()
   const [args, setArgs] = useState<Record<string, string>>({})
@@ -40,23 +38,6 @@ export function PromptsTab({ route, keyId, fields }: TabProps) {
       : prompts
   }, [prompts, filter])
   const selected: MCPPrompt | undefined = prompts.find((p) => p.name === selectedName)
-
-  const listPrompts = async () => {
-    setListing(true)
-    setListResult(undefined)
-    setSelectedName(undefined)
-    setGetResult(undefined)
-    setListEvents([])
-    try {
-      const r = await api.e2e.listPrompts(route, { apiKeyId: keyId || undefined }, collect(setListEvents))
-      setListResult(r)
-      if (!r.ok) toast.error('prompts/list failed', { description: r.error })
-    } catch (e) {
-      toast.error('prompts/list failed', { description: errorMessage(e) })
-    } finally {
-      setListing(false)
-    }
-  }
 
   const pick = (p: MCPPrompt) => {
     setSelectedName(p.name)
@@ -90,17 +71,7 @@ export function PromptsTab({ route, keyId, fields }: TabProps) {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-border bg-card p-5">
-        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
-          {fields(route === MUX ? 'Prompt names are prefixed slug__prompt.' : 'Direct route: prompt names are unprefixed.')}
-          <Button variant="primary" onClick={listPrompts} disabled={listing} className="md:mb-[26px]">
-            <ListTree /> {listing ? 'Listing…' : 'List prompts'}
-          </Button>
-        </div>
-        {(listing || listEvents.length > 0) && <StreamPanel events={listEvents} busy={listing} className="mt-4" />}
-        {listResult && <ListOutcome result={listResult} method="prompts/list" />}
-        {listResult?.ok && <UnavailableCallout result={listResult.result} what="prompts" className="mt-4" />}
-      </div>
+      {listResult?.ok && <UnavailableCallout result={listResult.result} what="prompts" />}
 
       <ListCard>
         <ListBar>
