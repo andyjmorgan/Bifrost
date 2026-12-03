@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { PageHeader } from '../components/PageHeader'
 import { Cell, ListBar, ListCard, ListEmpty, ListHead, ListPager, ListRow, ListRows, Primary, RowActions } from '../components/ListCard'
 import { IconTile } from '../components/IconTile'
+import { ColumnHeader, FilterOption, nextSort, type Sort } from '../components/ColumnHeader'
 import { StatusPill } from '../components/StatusPill'
 import { ScopeBadges } from '../components/ScopeBadges'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -94,15 +95,39 @@ const shapes: Record<SecretKind, Shape> = {
   },
 }
 
-// One-line "how it authenticates" for the list, so username-bearing kinds (ssh, username +
-// password) read sensibly instead of being mislabelled as Basic.
-const authSummary = (s: Secret): string => {
-  if (s.username) return s.username
-  if (s.header) return `${s.header}${s.prefix ? `: ${s.prefix.trim()} …` : ''}`
-  return '—'
-}
+const SECRET_COLS = 'minmax(0,1.8fr) 190px minmax(0,1.3fr) 130px 108px'
 
-const SECRET_COLS = 'minmax(0,1.7fr) 170px minmax(0,1.1fr) minmax(0,1.1fr) 108px'
+type SecretSortKey = 'name' | 'kind' | 'baseUrl' | 'lastUsed'
+
+const byText = (a?: string | null, b?: string | null) => (a ?? '').localeCompare(b ?? '', undefined, { sensitivity: 'base', numeric: true })
+const usedAt = (s: Secret) => (s.lastUsedAt ? Date.parse(s.lastUsedAt) : 0)
+
+/**
+ * Sort secrets by a column. Blank values (no base URL, never used) go last whichever way the column
+ * runs, so the rows that carry a value lead; ties fall back to the name.
+ */
+function sortSecrets(list: Secret[], sort: Sort<SecretSortKey>): Secret[] {
+  if (!sort.key) return list
+  const flip = sort.dir === 'asc' ? 1 : -1
+  const blank = (s: Secret) => (sort.key === 'baseUrl' ? !s.baseUrl : sort.key === 'lastUsed' ? !s.lastUsedAt : false)
+  const cmp = (a: Secret, b: Secret): number => {
+    switch (sort.key) {
+      case 'kind':
+        return byText(kindLabel(a.kind), kindLabel(b.kind))
+      case 'baseUrl':
+        return byText(a.baseUrl, b.baseUrl)
+      case 'lastUsed':
+        return usedAt(a) - usedAt(b)
+      default:
+        return byText(a.name, b.name)
+    }
+  }
+  return [...list].sort((a, b) => {
+    const ba = blank(a)
+    if (ba !== blank(b)) return ba ? 1 : -1
+    return flip * cmp(a, b) || byText(a.name, b.name)
+  })
+}
 // "Held for" took the room of the old Refreshed column, whose time now sits under the expiry.
 const ACCOUNT_COLS = 'minmax(0,1.4fr) 112px minmax(0,1.3fr) 132px 190px 72px'
 
@@ -172,6 +197,8 @@ function CredentialList({ view }: { view: View }) {
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<string>()
   const [search, setSearch] = useState('')
+  const [secretSort, setSecretSort] = useState<Sort<SecretSortKey>>({ dir: 'asc' })
+  const [kindFilter, setKindFilter] = useState<SecretKind[]>([])
   const [secretPage, setSecretPage] = useState(0)
   const [accountPage, setAccountPage] = useState(0)
   const [form, setForm] = useState<FormState>(closedForm)
@@ -230,7 +257,24 @@ function CredentialList({ view }: { view: View }) {
   const providerOf = (key: string) => providers.find((p) => p.key === key)
   const providerName = (key: string) => providerOf(key)?.name || key
 
-  const filteredSecrets = useMemo(() => secrets.filter((s) => matchesSearch(s, search, [kindLabel(s.kind)])), [secrets, search])
+  const filteredSecrets = useMemo(
+    () =>
+      sortSecrets(
+        secrets.filter((s) => matchesSearch(s, search, [kindLabel(s.kind)]) && (kindFilter.length === 0 || kindFilter.includes(s.kind))),
+        secretSort,
+      ),
+    [secrets, search, kindFilter, secretSort],
+  )
+  // The Kind filter offers every kind, in the order the add form lists them.
+  const toggleKind = (k: SecretKind) => {
+    setKindFilter((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]))
+    setSecretPage(0)
+  }
+  const sortSecretsBy = (key: SecretSortKey) => {
+    setSecretSort((cur) => nextSort(cur, key))
+    setSecretPage(0)
+  }
+  const sortDir = (key: SecretSortKey) => (secretSort.key === key ? secretSort.dir : undefined)
   const filteredAccounts = useMemo(
     () => accounts.filter((a) => matchesSearch(a, search, [providers.find((p) => p.key === a.provider)?.name ?? ''])),
     [accounts, providers, search],
@@ -343,28 +387,46 @@ function CredentialList({ view }: { view: View }) {
             <ListBar>
               <span>
                 {filteredSecrets.length.toLocaleString()} {filteredSecrets.length === 1 ? 'secret' : 'secrets'}
-                {search && secrets.length !== filteredSecrets.length ? ` of ${secrets.length}` : ''}
+                {secrets.length !== filteredSecrets.length ? ` of ${secrets.length}` : ''}
               </span>
               <SearchBox value={search} onChange={updateSearch} placeholder="Search secrets" />
             </ListBar>
-            {visibleSecrets.length > 0 && (
-              <ListHead cols={SECRET_COLS}>
-                <span>Secret</span>
-                <span>Kind</span>
-                <span>Auth</span>
-                <span>Base URL</span>
-                <span />
+            {secrets.length > 0 && (
+              <ListHead cols={SECRET_COLS} controls>
+                <ColumnHeader label="Secret" sortDir={sortDir('name')} onSort={() => sortSecretsBy('name')} />
+                <ColumnHeader
+                  label="Kind"
+                  sortDir={sortDir('kind')}
+                  onSort={() => sortSecretsBy('kind')}
+                  filterActive={kindFilter.length > 0}
+                  onClearFilter={() => {
+                    setKindFilter([])
+                    setSecretPage(0)
+                  }}
+                  filter={(Object.keys(kinds) as SecretKind[]).map((k) => (
+                    <FilterOption key={k} checked={kindFilter.includes(k)} onToggle={() => toggleKind(k)}>
+                      {kinds[k].label}
+                    </FilterOption>
+                  ))}
+                />
+                <ColumnHeader label="Base URL" sortDir={sortDir('baseUrl')} onSort={() => sortSecretsBy('baseUrl')} />
+                <ColumnHeader label="Last used" sortDir={sortDir('lastUsed')} onSort={() => sortSecretsBy('lastUsed')} />
+                <span className="hidden md:block" />
               </ListHead>
             )}
             {filteredSecrets.length === 0 ? (
               <ListEmpty
                 icon={Lock}
-                title={secrets.length === 0 ? (loaded ? 'No secrets stored yet' : 'Loading…') : 'No secrets match your search'}
+                title={secrets.length === 0 ? (loaded ? 'No secrets stored yet' : 'Loading…') : kindFilter.length ? 'No secrets match your search and kind filter' : 'No secrets match your search'}
                 hint={secrets.length === 0 && loaded ? 'Store an API key, password, SSH key, connection string or certificate and agents can fetch it by name.' : undefined}
                 action={
                   secrets.length === 0 && loaded ? (
                     <Button variant="secondary" onClick={newSecret}>
                       <Plus /> New secret
+                    </Button>
+                  ) : kindFilter.length ? (
+                    <Button variant="secondary" onClick={() => setKindFilter([])}>
+                      Clear kind filter
                     </Button>
                   ) : undefined
                 }
@@ -374,17 +436,9 @@ function CredentialList({ view }: { view: View }) {
                 <ListRows>
                   {visibleSecrets.map((s) => (
                     <ListRow key={s.id} cols={SECRET_COLS} onClick={() => setForm({ open: true, item: s, view: true })}>
-                      <div className="flex min-w-0 items-center gap-3">
-                        <IconTile icon={kindIcon(s.kind)} />
-                        <Primary title={s.name} subtitle={[s.description, usedBy(serversUsingSecret(s))].filter(Boolean).join(' · ') || undefined} />
-                      </div>
+                      <Primary title={s.name} subtitle={[s.description, usedBy(serversUsingSecret(s))].filter(Boolean).join(' · ') || undefined} />
                       <Cell label="Kind">
                         <Badge>{kindLabel(s.kind)}</Badge>
-                      </Cell>
-                      <Cell label="Auth">
-                        <span className="block truncate font-mono text-xs text-muted-foreground" title={authSummary(s)}>
-                          {authSummary(s)}
-                        </span>
                       </Cell>
                       <Cell label="Base URL">
                         {s.baseUrl || s.docsUrl ? (
@@ -401,6 +455,11 @@ function CredentialList({ view }: { view: View }) {
                         ) : (
                           <span className="text-xs text-muted-foreground">—</span>
                         )}
+                      </Cell>
+                      <Cell label="Last used">
+                        <span className="block truncate font-mono text-xs text-muted-foreground" title={s.lastUsedAt ? absoluteTime(s.lastUsedAt) : 'Never fetched'}>
+                          {s.lastUsedAt ? relativeTime(s.lastUsedAt) : 'never'}
+                        </span>
                       </Cell>
                       <RowActions>
                         <RevealButton title={s.name} load={() => keyring.secrets.reveal(s.name).then((r) => r.secret)} />
