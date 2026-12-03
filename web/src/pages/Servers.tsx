@@ -107,7 +107,6 @@ export function ServersPage() {
       <PageHeader
         eyebrow="Gateway"
         title="Servers"
-        description="Upstream MCP servers behind the gateway, each with a stored credential. Agents reach a server at its own MCP URL, or through /mcp with the others they hold."
         actions={
           <Button variant="primary" onClick={() => setCreating(true)}>
             <Plus /> New server

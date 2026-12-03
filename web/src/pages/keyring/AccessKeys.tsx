@@ -91,7 +91,6 @@ export function KeyringAccessKeys({ tabs }: { tabs: ReactNode }) {
       <PageHeader
         eyebrow="Access"
         title="API keys"
-        description="Keyring access keys (dwv_…) let the CLI and agents read secrets and OAuth tokens. They are not gateway keys: neither kind opens the other's API. Each acts as you, limited to its scopes."
         actions={
           <Button variant="primary" onClick={() => setOpen(true)}>
             <Plus /> New access key

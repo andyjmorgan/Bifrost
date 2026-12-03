@@ -22,7 +22,7 @@ export function ProfilePage() {
   }, [])
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Account" title="Profile" description="Who the gateway thinks you are, and what this session may do." />
+      <PageHeader eyebrow="Account" title="Profile" />
       <DefinitionList>
         <Definition label="Name">{me?.name || '—'}</Definition>
         <Definition label="Email">{me?.email || '—'}</Definition>

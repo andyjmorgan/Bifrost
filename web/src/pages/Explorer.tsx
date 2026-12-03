@@ -123,7 +123,6 @@ export function ExplorerPage() {
       <PageHeader
         eyebrow="Gateway"
         title="Explorer"
-        description="List and call tools, prompts, resources and skills through the gateway's front door as yourself or as one of your API keys, exactly as an agent would. Every call is audited."
       />
 
       <Tabs tabs={TABS} value={tab} onChange={setTab} label="Explorer surface" />

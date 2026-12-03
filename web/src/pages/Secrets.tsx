@@ -354,11 +354,6 @@ function CredentialList({ view }: { view: View }) {
       <PageHeader
         eyebrow="Keyring"
         title={tab === 'secrets' ? 'Secrets' : 'OAuth accounts'}
-        description={
-          tab === 'secrets'
-            ? 'Stored API keys, passwords, SSH keys, connection strings and certificates that agents fetch by name. Each one describes itself, so an agent knows where and how to send it.'
-            : "Accounts connected through an OAuth provider: the keyring holds the refresh token and hands agents a fresh access token on request. The OAuth connections of the gateway's MCP servers are kept here too, held for the server: they are in nobody's own keyring and cannot be revealed."
-        }
         actions={
           tab === 'secrets' ? (
             <Button variant="primary" onClick={newSecret}>

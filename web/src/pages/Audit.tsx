@@ -135,7 +135,6 @@ function GatewayAudit() {
       <PageHeader
         eyebrow="Audit"
         title="MCP audit"
-        description="Every request through the front door and every upstream hop it caused, with the exchange bodies kept for inspection."
         actions={
           <Button variant="secondary" onClick={load} disabled={busy}>
             <RotateCw className={cn(busy && 'animate-spin')} /> Refresh
