@@ -41,6 +41,7 @@ func newCreateFlagCmd(t *testing.T, args ...string) *cobra.Command {
 	c.Flags().String("secret", "", "")
 	c.Flags().Bool("secret-stdin", false, "")
 	c.Flags().String("secret-env", "", "")
+	c.Flags().String("secret-file", "", "")
 	if err := c.ParseFlags(args); err != nil {
 		t.Fatalf("ParseFlags(%v): %v", args, err)
 	}
@@ -50,7 +51,7 @@ func newCreateFlagCmd(t *testing.T, args ...string) *cobra.Command {
 func TestResolveCreateSecret(t *testing.T) {
 	t.Run("flag value", func(t *testing.T) {
 		c := newCreateFlagCmd(t, "--secret", "sek")
-		got, err := resolveCreateSecret(c, "sek", "", false)
+		got, err := resolveCreateSecret(c, secretSources{secret: "sek"})
 		if err != nil || got != "sek" {
 			t.Fatalf("got (%q, %v), want (\"sek\", nil)", got, err)
 		}
@@ -58,14 +59,14 @@ func TestResolveCreateSecret(t *testing.T) {
 
 	t.Run("none provided", func(t *testing.T) {
 		c := newCreateFlagCmd(t)
-		if _, err := resolveCreateSecret(c, "", "", false); err == nil {
+		if _, err := resolveCreateSecret(c, secretSources{}); err == nil {
 			t.Fatal("expected error when no secret source is given")
 		}
 	})
 
 	t.Run("mutually exclusive", func(t *testing.T) {
 		c := newCreateFlagCmd(t, "--secret", "a", "--secret-env", "X")
-		if _, err := resolveCreateSecret(c, "a", "X", false); err == nil {
+		if _, err := resolveCreateSecret(c, secretSources{secret: "a", env: "X"}); err == nil {
 			t.Fatal("expected error when --secret and --secret-env both set")
 		}
 	})
@@ -73,7 +74,7 @@ func TestResolveCreateSecret(t *testing.T) {
 	t.Run("env value", func(t *testing.T) {
 		t.Setenv("DWVAULT_TEST_SECRET", "fromenv")
 		c := newCreateFlagCmd(t, "--secret-env", "DWVAULT_TEST_SECRET")
-		got, err := resolveCreateSecret(c, "", "DWVAULT_TEST_SECRET", false)
+		got, err := resolveCreateSecret(c, secretSources{env: "DWVAULT_TEST_SECRET"})
 		if err != nil || got != "fromenv" {
 			t.Fatalf("got (%q, %v), want (\"fromenv\", nil)", got, err)
 		}
@@ -81,14 +82,14 @@ func TestResolveCreateSecret(t *testing.T) {
 
 	t.Run("env unset", func(t *testing.T) {
 		c := newCreateFlagCmd(t, "--secret-env", "DWVAULT_TEST_MISSING")
-		if _, err := resolveCreateSecret(c, "", "DWVAULT_TEST_MISSING", false); err == nil {
+		if _, err := resolveCreateSecret(c, secretSources{env: "DWVAULT_TEST_MISSING"}); err == nil {
 			t.Fatal("expected error when the named env var is unset")
 		}
 	})
 
 	t.Run("empty flag value", func(t *testing.T) {
 		c := newCreateFlagCmd(t, "--secret", "")
-		if _, err := resolveCreateSecret(c, "", "", false); err == nil {
+		if _, err := resolveCreateSecret(c, secretSources{}); err == nil {
 			t.Fatal("expected error when the resolved secret is empty")
 		}
 	})

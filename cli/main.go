@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -176,7 +177,10 @@ func cmdGet() *cobra.Command {
 	return &cobra.Command{
 		Use:   "get <name>",
 		Short: "Print a stored secret to stdout (for shell substitution)",
-		Args:  cobra.ExactArgs(1),
+		Long: "Print a stored secret to stdout (for shell substitution). Most kinds are followed by a\n" +
+			"newline. A certificate is written byte-for-byte with nothing added, so\n" +
+			"`" + name() + " credentials get <name> > key.pem` reproduces the stored file exactly.",
+		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			client, err := newClient()
 			if err != nil {
@@ -191,7 +195,7 @@ func cmdGet() *cobra.Command {
 			if resp.JSON200 == nil {
 				return apiError(fmt.Sprintf("reveal credential %q", args[0]), resp.Status(), resp.Body)
 			}
-			fmt.Println(resp.JSON200.Secret) // ONLY the secret to stdout
+			writeSecret(os.Stdout, resp.JSON200.Kind, resp.JSON200.Secret) // ONLY the secret to stdout
 			return nil
 		},
 	}
@@ -340,16 +344,19 @@ func cmdVersion() *cobra.Command {
 }
 
 func cmdCreate() *cobra.Command {
-	var secret, secretEnv, description, baseURL, docs, header, prefix, username, kind string
+	var secret, secretEnv, secretFile, description, baseURL, docs, header, prefix, username, kind string
 	var secretStdin bool
 	c := &cobra.Command{
 		Use:   "create <name>",
-		Short: "Store a self-describing credential (set --kind for ssh/connection_string/etc.)",
+		Short: "Store a self-describing credential (set --kind for ssh/certificate/etc.)",
 		Long: "Store a self-describing credential. --kind tags how the secret is used (default\n" +
 			"opaque); the server returns it on discovery so an agent knows what it is:\n\n" + kindHelp,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			secret, err := resolveCreateSecret(cmd, secret, secretEnv, secretStdin)
+			// A certificate is file content: keep it byte-for-byte, trailing newline included.
+			secret, err := resolveCreateSecret(cmd, secretSources{
+				secret: secret, env: secretEnv, file: secretFile, stdin: secretStdin, verbatim: kind == "certificate",
+			})
 			if err != nil {
 				return err
 			}
@@ -358,7 +365,7 @@ func cmdCreate() *cobra.Command {
 				kind = "http_basic"
 			}
 			if !validKind(kind) {
-				return fmt.Errorf("--kind %q is not one of: opaque, header_api_key, http_basic, username_password, ssh, connection_string", kind)
+				return fmt.Errorf("--kind %q is not one of: %s", kind, strings.Join(kinds, ", "))
 			}
 			// --header/--prefix only apply to header_api_key; reject them on any other kind rather
 			// than silently ignoring (the kind discriminator is the source of truth server-side).
@@ -394,19 +401,25 @@ func cmdCreate() *cobra.Command {
 				return apiError(fmt.Sprintf("create credential %q", args[0]), resp.Status(), resp.Body)
 			}
 			fmt.Fprintf(os.Stderr, "stored %s (%s) kind=%s\n", resp.JSON200.Name, resp.JSON200.Id, kind)
+			if resp.JSON200.Warnings != nil {
+				for _, w := range *resp.JSON200.Warnings {
+					fmt.Fprintf(os.Stderr, "warning: %s\n", w)
+				}
+			}
 			return nil
 		},
 	}
 	c.Flags().StringVar(&secret, "secret", "", "the API key value, or password with --username; prefer --secret-stdin/--secret-env to keep it out of argv")
 	c.Flags().BoolVar(&secretStdin, "secret-stdin", false, "read the secret from stdin (keeps it out of shell history / ps / transcripts)")
 	c.Flags().StringVar(&secretEnv, "secret-env", "", "read the secret from the named environment variable, e.g. --secret-env SECRET")
+	c.Flags().StringVar(&secretFile, "secret-file", "", "read the secret from a file, e.g. --secret-file AuthKey.p8 with --kind certificate")
 	c.Flags().StringVar(&description, "description", "", "what this credential is for")
 	c.Flags().StringVar(&baseURL, "base-url", "", "host / base URL where it's used")
 	c.Flags().StringVar(&docs, "docs", "", "API documentation link")
 	c.Flags().StringVar(&header, "header", "Authorization", "header name to send")
 	c.Flags().StringVar(&prefix, "prefix", "", "optional value prefix, e.g. 'Bearer '")
 	c.Flags().StringVar(&username, "username", "", "login username; bare --username defaults --kind to http_basic (also used by username_password/ssh)")
-	c.Flags().StringVar(&kind, "kind", "opaque", "credential kind: opaque|header_api_key|http_basic|username_password|ssh|connection_string")
+	c.Flags().StringVar(&kind, "kind", "opaque", "credential kind: "+strings.Join(kinds, "|"))
 	return c
 }
 
@@ -460,16 +473,27 @@ const kindHelp = "  opaque (default)   — the secret is returned verbatim (HMAC
 	"  http_basic         — Authorization: Basic base64(username:secret) (--username).\n" +
 	"  username_password  — a username+password login NOT sent as Basic (ROPC, DSM, DB).\n" +
 	"  ssh                — SSH login: --username + --base-url ssh://host:port.\n" +
-	"  connection_string  — the whole DSN is the secret."
+	"  connection_string  — the whole DSN is the secret.\n" +
+	"  certificate        — a PEM certificate or key file (.pem, .p8, .crt, .key), kept\n" +
+	"                       multiline byte-for-byte (--secret-file or --secret-stdin)."
+
+// kinds lists the supported credential kinds, in the order help text names them.
+var kinds = []string{"opaque", "header_api_key", "http_basic", "username_password", "ssh", "connection_string", "certificate"}
 
 // validKind reports whether k is one of the supported credential kinds.
 func validKind(k string) bool {
-	switch k {
-	case "opaque", "header_api_key", "http_basic", "username_password", "ssh", "connection_string":
-		return true
-	default:
-		return false
+	return slices.Contains(kinds, k)
+}
+
+// writeSecret prints a revealed secret. A certificate is file content and goes out byte-for-byte,
+// so redirecting it to a file reproduces what was stored; every other kind is followed by a
+// newline, as it always has been.
+func writeSecret(w io.Writer, kind vaultapi.CredentialKind, secret string) {
+	if kind == vaultapi.Certificate {
+		_, _ = io.WriteString(w, secret)
+		return
 	}
+	_, _ = fmt.Fprintln(w, secret)
 }
 
 func cmdKeysList() *cobra.Command {
@@ -607,44 +631,64 @@ func cmdKeysDelete() *cobra.Command {
 	}
 }
 
+// secretSources are the values of create's secret flags.
+type secretSources struct {
+	secret, env, file string
+	stdin             bool
+	// verbatim keeps stdin byte-for-byte, trailing newline included (certificates are file content).
+	verbatim bool
+}
+
 // resolveCreateSecret picks the secret for `create` from exactly one of --secret,
-// --secret-stdin, or --secret-env. The stdin/env forms keep the secret out of argv (shell
-// history, `ps`, transcripts), matching the CLI's "never expose the secret" discipline.
-// The three are mutually exclusive; exactly one must be given and must yield a non-empty value.
-func resolveCreateSecret(cmd *cobra.Command, secret, secretEnv string, secretStdin bool) (string, error) {
+// --secret-stdin, --secret-env or --secret-file. The stdin/env/file forms keep the secret out of
+// argv (shell history, `ps`, transcripts), matching the CLI's "never expose the secret" discipline.
+// They are mutually exclusive; exactly one must be given and must yield a non-empty value.
+func resolveCreateSecret(cmd *cobra.Command, src secretSources) (string, error) {
 	n := 0
-	for _, set := range []bool{cmd.Flags().Changed("secret"), secretStdin, cmd.Flags().Changed("secret-env")} {
+	for _, set := range []bool{cmd.Flags().Changed("secret"), src.stdin, cmd.Flags().Changed("secret-env"), cmd.Flags().Changed("secret-file")} {
 		if set {
 			n++
 		}
 	}
 	switch {
 	case n == 0:
-		return "", fmt.Errorf("a secret is required: pass --secret-stdin, --secret-env NAME, or --secret <value>")
+		return "", fmt.Errorf("a secret is required: pass --secret-stdin, --secret-env NAME, --secret-file PATH, or --secret <value>")
 	case n > 1:
-		return "", fmt.Errorf("--secret, --secret-stdin and --secret-env are mutually exclusive — pass exactly one")
+		return "", fmt.Errorf("--secret, --secret-stdin, --secret-env and --secret-file are mutually exclusive — pass exactly one")
 	}
 
 	var value string
 	switch {
-	case secretStdin:
+	case src.stdin:
 		b, err := io.ReadAll(os.Stdin)
 		if err != nil {
 			return "", fmt.Errorf("read secret from stdin: %w", err)
 		}
-		// Drop a single trailing newline (echo/heredoc add one); keep any other content verbatim.
-		value = strings.TrimSuffix(strings.TrimSuffix(string(b), "\n"), "\r")
+		value = string(b)
+		if !src.verbatim {
+			// Drop a single trailing newline (echo/heredoc add one); keep any other content verbatim.
+			value = strings.TrimSuffix(strings.TrimSuffix(value, "\n"), "\r")
+		}
+	case cmd.Flags().Changed("secret-file"):
+		if src.file == "" {
+			return "", fmt.Errorf("--secret-file requires a path")
+		}
+		b, err := os.ReadFile(src.file) //nolint:gosec // G304: the user names the file to read
+		if err != nil {
+			return "", fmt.Errorf("read secret from --secret-file: %w", err)
+		}
+		value = string(b) // a file is kept byte-for-byte, whatever the kind
 	case cmd.Flags().Changed("secret-env"):
-		if secretEnv == "" {
+		if src.env == "" {
 			return "", fmt.Errorf("--secret-env requires an environment variable name")
 		}
-		v, ok := os.LookupEnv(secretEnv)
+		v, ok := os.LookupEnv(src.env)
 		if !ok {
-			return "", fmt.Errorf("--secret-env %q: environment variable is not set", secretEnv)
+			return "", fmt.Errorf("--secret-env %q: environment variable is not set", src.env)
 		}
 		value = v
 	default:
-		value = secret
+		value = src.secret
 	}
 	if value == "" {
 		return "", fmt.Errorf("the secret is empty")
