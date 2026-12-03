@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Activity, Pencil, Plus, Server, Telescope, Trash2 } from 'lucide-react'
+import { Activity, Pencil, Plus, Search, Server, Telescope, Trash2 } from 'lucide-react'
 import { Button } from '../ui/components/button'
 import { Badge } from '../ui/components/badge'
 import { Switch } from '../ui/components/switch'
@@ -12,6 +12,7 @@ import { StatusPill } from '../components/StatusPill'
 import { Callout } from '../components/Callout'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { CopyButton } from '../components/CopyButton'
+import { SearchBox } from '../components/SearchBox'
 import { ServerDialog } from '../components/servers/ServerDialog'
 import { authKindBadge, authKindLabel, authKindTag, credentialStatus } from '../components/servers/credential'
 import { api, errorMessage, type CreateServerResult, type ServerDTO } from '../api'
@@ -25,6 +26,7 @@ export function ServersPage() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const [servers, setServers] = useState<ServerDTO[]>([])
+  const [search, setSearch] = useState('')
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<string>()
   const [creating, setCreating] = useState(false)
@@ -101,6 +103,16 @@ export function ServersPage() {
   }
 
   const enabledCount = servers.filter((s) => s.enabled).length
+  // Name, slug or upstream URL; every word must match somewhere.
+  const query = search.trim().toLowerCase()
+  const matches = useMemo(() => {
+    const terms = query.split(/\s+/).filter(Boolean)
+    if (!terms.length) return servers
+    return servers.filter((s) => {
+      const hay = [s.name, s.slug, s.url].join(' ').toLowerCase()
+      return terms.every((t) => hay.includes(t))
+    })
+  }, [servers, query])
 
   return (
     <div className="space-y-6">
@@ -118,12 +130,14 @@ export function ServersPage() {
 
       <ListCard>
         <ListBar>
-          <span>
+          <span role="status">
+            {query ? `${matches.length.toLocaleString()} of ` : ''}
             {servers.length.toLocaleString()} {servers.length === 1 ? 'server' : 'servers'}
             {servers.length > 0 && enabledCount !== servers.length ? ` · ${servers.length - enabledCount} disabled` : ''}
           </span>
+          {servers.length > 0 && <SearchBox value={search} onChange={setSearch} placeholder="Search servers" />}
         </ListBar>
-        {servers.length > 0 && (
+        {matches.length > 0 && (
           <ListHead cols={COLS} at="lg">
             <span>Server</span>
             <span>MCP URL</span>
@@ -146,9 +160,11 @@ export function ServersPage() {
               ) : undefined
             }
           />
+        ) : matches.length === 0 ? (
+          <ListEmpty icon={Search} title="No matching servers" hint="Try another name, slug or upstream URL." />
         ) : (
           <ListRows>
-            {servers.map((s) => {
+            {matches.map((s) => {
               const status = credentialStatus(s)
               return (
                 <ListRow key={s.id} cols={COLS} at="lg" onClick={() => navigate(`/servers/${s.id}`)} className={cn(!s.enabled && 'opacity-70')}>

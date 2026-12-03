@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, ChevronDown, ChevronRight, LayoutGrid, Search, Server } from 'lucide-react'
+import { ChevronDown, ChevronRight, LayoutGrid, Search, Server } from 'lucide-react'
 import { PageHeader } from '../components/PageHeader'
 import { SearchBox } from '../components/SearchBox'
 import { Cell, ListBar, ListCard, ListEmpty, ListHead, ListRow, ListRows, Primary } from '../components/ListCard'
@@ -7,6 +7,8 @@ import { MCPIcon } from '../components/MCPIcon'
 import { StatusPill } from '../components/StatusPill'
 import { Callout } from '../components/Callout'
 import { CopyButton } from '../components/CopyButton'
+import { CopyField } from '../components/CopyField'
+import { MultiSelect } from '../components/MultiSelect'
 import { KINDS, capabilitySummary, groupCapabilities, rulesPhrase } from '../components/rules/selection'
 import { api, errorMessage, type PortalServerDTO } from '../api'
 import { cn } from '../lib'
@@ -46,23 +48,18 @@ export function PortalPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        eyebrow="MCP"
-        title="My servers"
-        actions={items.length > 0 && (
-          <SearchBox value={search} onChange={setSearch} placeholder="Search servers" className="max-sm:[&_input]:h-11 max-sm:[&_input]:text-base" />
-        )}
-      />
+      <PageHeader eyebrow="MCP" title="My servers" />
 
       {error && <Callout tone="danger">{error}</Callout>}
 
-      <GroupUrl items={items} matches={matches} />
+      <GroupUrl items={items} />
 
       <ListCard>
         <ListBar>
           <span role="status">
             {query && `${matches.length} of `}{items.length} {items.length === 1 ? 'server' : 'servers'}
           </span>
+          {items.length > 0 && <SearchBox value={search} onChange={setSearch} placeholder="Search servers" />}
         </ListBar>
         {items.length === 0 ? (
           <ListEmpty
@@ -141,53 +138,33 @@ function publicBase(x: PortalServerDTO): string {
   return x.mcpUrl.endsWith(suffix) ? x.mcpUrl.slice(0, -suffix.length) : x.mcpUrl.replace(/\/[^/]+\/mcp\/?$/, '')
 }
 
-/** Tick several held slugs and get one /mcp?slugs=a,b URL that muxes only those. */
-function GroupUrl({ items, matches }: { items: PortalServerDTO[]; matches: PortalServerDTO[] }) {
+/**
+ * Pick some of your servers and get one /mcp?slugs=a,b URL that muxes only those; with none picked,
+ * /mcp reaches all of them. The picker is a searchable dropdown so it stays one line however many
+ * servers you hold.
+ */
+function GroupUrl({ items }: { items: PortalServerDTO[] }) {
   const [picked, setPicked] = useState<string[]>([])
   const usable = items.filter((x) => x.enabled)
-  const visible = matches.filter((x) => x.enabled)
-  if (usable.length < 2 || visible.length === 0) return null
+  if (usable.length < 2) return null
   const base = publicBase(usable[0])
   const chosen = picked.filter((s) => usable.some((x) => x.slug === s))
   const url = chosen.length ? `${base}/mcp?slugs=${chosen.join(',')}` : `${base}/mcp`
-  const toggle = (slug: string) => setPicked((p) => (p.includes(slug) ? p.filter((s) => s !== slug) : [...p, slug]))
 
   return (
     <section className="space-y-3">
-      <div>
-        <h2 className="text-base font-semibold tracking-tight">Group URL</h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          Tick some of your servers to reach just those on one MCP URL. With nothing ticked, /mcp reaches all of them.
-        </p>
-      </div>
-      <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Slugs in the group URL">
-          {visible.map((x) => {
-            const on = chosen.includes(x.slug)
-            return (
-              <button
-                key={x.slug}
-                type="button"
-                aria-pressed={on}
-                title={x.name}
-                onClick={() => toggle(x.slug)}
-                className={cn(
-                  'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-3 font-mono text-xs transition-colors',
-                  on ? 'border-accent/20 bg-accent/10 text-accent' : 'bg-transparent text-muted-foreground hover:bg-elevated hover:text-foreground',
-                )}
-              >
-                {on && <Check className="size-3.5" />}
-                {x.slug}
-              </button>
-            )
-          })}
-        </div>
-        <div className="flex items-center gap-1">
-          <code className="min-w-0 break-all rounded-md bg-code px-2 py-1 font-mono text-xs text-code-foreground" data-testid="group-url">
-            {url}
-          </code>
-          <CopyButton value={url} label="Copy group URL" />
-        </div>
+      <h2 className="text-base font-semibold tracking-tight">Group URL</h2>
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center">
+        <MultiSelect
+          label="Servers in the group URL"
+          options={usable.map((x) => ({ value: x.slug, label: x.name, detail: x.slug }))}
+          value={chosen}
+          onChange={setPicked}
+          placeholder="All servers"
+          searchPlaceholder="Search servers"
+          className="sm:w-72 sm:shrink-0"
+        />
+        <CopyField value={url} label="Group URL" testId="group-url" className="min-w-0 flex-1" />
       </div>
     </section>
   )
