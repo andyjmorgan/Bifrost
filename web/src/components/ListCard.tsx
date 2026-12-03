@@ -31,12 +31,30 @@ export function ListBar({ className, ...props }: HTMLAttributes<HTMLDivElement>)
   )
 }
 
-export function ListHead({ cols, at = 'md', className, children }: { cols: string; at?: Breakpoint; className?: string; children: ReactNode }) {
+const flexUntil: Record<Breakpoint, string> = { md: 'flex flex-wrap gap-y-2 md:grid', lg: 'flex flex-wrap gap-y-2 lg:grid' }
+
+/**
+ * The header row. Plain labels are hidden once rows stack; a header with controls (sorting,
+ * filters) sets `controls` and stays visible, wrapping into a strip above the stacked cards.
+ */
+export function ListHead({
+  cols,
+  at = 'md',
+  controls = false,
+  className,
+  children,
+}: {
+  cols: string
+  at?: Breakpoint
+  controls?: boolean
+  className?: string
+  children: ReactNode
+}) {
   return (
     <div
       style={{ '--cols': cols } as CSSProperties}
       className={cn(
-        showAt[at],
+        controls ? flexUntil[at] : showAt[at],
         gridAt[at],
         'gap-4 border-b border-border px-5 py-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground',
         className,
