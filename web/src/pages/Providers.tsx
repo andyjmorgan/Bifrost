@@ -18,6 +18,7 @@ import { ProviderIcon } from '../components/keyring/ProviderIcon'
 import { CONNECT_ROUTE } from '../components/keyring/oauth'
 import { errorMessage } from '../api'
 import { keyring, type OAuthAppConfig, type OAuthProvider, type OAuthProviderDraft, type OAuthScope, type TokenEndpointAuthMethod } from '../api/keyring'
+import { AddButton } from '../components/AddButton'
 
 const COLS = 'minmax(0,1.4fr) minmax(0,1.7fr) 150px 80px'
 const CALLBACK_PATH = '/api/oauth/callback'
@@ -105,9 +106,7 @@ export function ProvidersPage() {
         eyebrow="Keyring"
         title="Providers"
         actions={
-          <Button variant="primary" onClick={() => setEditing({ value: blankProvider(), isNew: true })}>
-            <Plus /> Custom provider
-          </Button>
+          <AddButton what="custom provider" onClick={() => setEditing({ value: blankProvider(), isNew: true })} />
         }
       />
 
