@@ -69,14 +69,14 @@ const navigation: NavGroup[] = [
     label: 'Access',
     items: [{ name: 'API keys', href: '/api-keys', icon: KeySquare, color: 'text-info' }],
   },
-  { label: 'Observe', items: [{ name: 'MCP audit', href: '/audit', icon: Activity, color: 'text-warning', end: true }] },
+  { label: 'Audit', items: [{ name: 'MCP', href: '/audit', icon: Activity, color: 'text-warning', end: true }] },
 ]
 
-// The keyring's audit trail, its own page beside the MCP one under Observe.
-const keyringAudit: NavItem = { name: 'Keyring audit', href: '/audit/keyring', icon: ShieldCheck, color: 'text-warning' }
+// The keyring's audit trail, its own page beside the MCP one in the Audit group.
+const keyringAudit: NavItem = { name: 'Keyring', href: '/audit/keyring', icon: ShieldCheck, color: 'text-warning' }
 
 // The keyring's group, shown only when the server has a keyring. Its access keys are a tab on API
-// keys; its audit trail is a page under Observe.
+// keys; its audit trail is a page in the Audit group.
 const keyringGroup: NavGroup = {
   label: 'Keyring',
   items: [

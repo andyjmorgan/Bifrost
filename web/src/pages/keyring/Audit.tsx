@@ -99,7 +99,7 @@ export function KeyringAuditPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Observe"
+        eyebrow="Audit"
         title="Keyring audit"
         description="Every secret read, token refresh, change, removal and sign-in on the keyring, newest first. Each entry names the access key or user and where the request came from. No entry ever carries a secret."
         actions={
