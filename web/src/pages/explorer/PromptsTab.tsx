@@ -86,7 +86,6 @@ export function PromptsTab({ route, keyId, initial }: TabProps & { initial?: E2E
           <ListEmpty
             icon={MessageSquareText}
             title={listResult ? (prompts.length ? 'No prompts match' : 'No prompts returned') : 'No prompts listed yet'}
-            hint={listResult ? undefined : 'Pick a route and key, then list prompts to see what the gateway exposes.'}
           />
         ) : (
           <ListRows>

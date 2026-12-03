@@ -125,7 +125,6 @@ export function ResourcesTab({
           <ListEmpty
             icon={FileText}
             title={listed ? (total ? 'No resources match' : 'No resources returned') : 'No resources listed yet'}
-            hint={listed ? undefined : 'Pick a route and key, then list resources to see what the gateway exposes.'}
           />
         ) : (
           <>
