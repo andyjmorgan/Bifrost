@@ -4,9 +4,10 @@ import { Logo } from '../components/Logo'
 import { login } from '../auth'
 import { keyringEnabled } from '../keyring'
 
-// Sign-in: the am.ai mark, a greeting, one icon button per identity provider (Keycloak
-// kc_idp_hint), and a quiet fallback for the realm's own username/password form. Same
-// composition as the sandbox and chalk so the family of apps opens the same way.
+// Sign-in: the am.ai mark, a greeting and one icon button per identity provider (Keycloak
+// kc_idp_hint). There is deliberately no username/password option: every account signs in
+// through one of these providers. Same composition as the sandbox and chalk otherwise, so the
+// family of apps opens the same way.
 
 function MicrosoftIcon({ className }: { className?: string }) {
   return (
@@ -85,9 +86,6 @@ export function LoginPage() {
               </Button>
             ))}
           </div>
-          <Button variant="ghost" size="sm" className="text-sm" onClick={() => login(returnTo)}>
-            Sign in with a username and password
-          </Button>
         </div>
       </main>
       <footer className="p-4 text-center text-sm text-muted-foreground">Built with questionable decisions and caffeine</footer>
