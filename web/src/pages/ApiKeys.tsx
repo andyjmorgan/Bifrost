@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { KeyRound, KeySquare, Plus, Trash2 } from 'lucide-react'
+import { KeyRound, KeySquare, Trash2 } from 'lucide-react'
 import { Button } from '../ui/components/button'
 import { Input } from '../ui/components/input'
 import { Checkbox } from '../ui/components/checkbox'
@@ -21,6 +21,7 @@ import { keyringEnabled } from '../keyring'
 import { getConfig } from '../auth'
 import { api, errorMessage, type APIKeyDTO, type CreateAPIKeyResult, type UserDTO } from '../api'
 import { absoluteTime, cn, relativeTime } from '../lib'
+import { AddButton } from '../components/AddButton'
 
 const SCOPE_HINTS: Record<string, string> = {
   'api:read': 'Read servers, keys and the audit trail.',
@@ -120,9 +121,7 @@ function GatewayKeys({ tabs }: { tabs: ReactNode }) {
         eyebrow="Access"
         title="API keys"
         actions={
-          <Button variant="primary" onClick={() => setOpen(true)}>
-            <Plus /> New API key
-          </Button>
+          <AddButton what="API key" onClick={() => setOpen(true)} />
         }
       />
 
@@ -155,9 +154,7 @@ function GatewayKeys({ tabs }: { tabs: ReactNode }) {
             hint={loaded ? 'Create one with mcp:execute to let an agent call the gateway, or api:read to browse it.' : undefined}
             action={
               loaded ? (
-                <Button variant="secondary" onClick={() => setOpen(true)}>
-                  <Plus /> New API key
-                </Button>
+                <AddButton what="API key" variant="secondary" onClick={() => setOpen(true)} />
               ) : undefined
             }
           />

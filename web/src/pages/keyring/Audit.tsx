@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Activity, RotateCw, X } from 'lucide-react'
+import { Activity, X } from 'lucide-react'
 import { Button } from '../../ui/components/button'
 import { Badge } from '../../ui/components/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/components/select'
@@ -10,7 +10,8 @@ import { StatusPill } from '../../components/StatusPill'
 import { Callout } from '../../components/Callout'
 import { errorMessage } from '../../api'
 import { keyring, type KeyringAuditEvent } from '../../api/keyring'
-import { absoluteTime, cn, relativeTime } from '../../lib'
+import { absoluteTime, relativeTime } from '../../lib'
+import { RefreshButton } from '../../components/RefreshButton'
 
 const PAGE = 25
 const ALL = '__all__'
@@ -102,9 +103,7 @@ export function KeyringAuditPage() {
         eyebrow="Audit"
         title="Keyring audit"
         actions={
-          <Button variant="secondary" onClick={load} disabled={busy}>
-            <RotateCw className={cn(busy && 'animate-spin')} /> Refresh
-          </Button>
+          <RefreshButton onClick={load} busy={busy} />
         }
       />
 

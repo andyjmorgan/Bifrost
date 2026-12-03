@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Activity, Pencil, Plus, Search, Server, Telescope, Trash2 } from 'lucide-react'
+import { Activity, Pencil, Search, Server, Telescope, Trash2 } from 'lucide-react'
 import { Button } from '../ui/components/button'
 import { Badge } from '../ui/components/badge'
 import { Switch } from '../ui/components/switch'
@@ -19,6 +19,7 @@ import { api, errorMessage, type CreateServerResult, type ServerDTO } from '../a
 import { cn } from '../lib'
 
 import { ServerProbeSheet, type ServerProbe } from '../components/servers/ServerProbeSheet'
+import { AddButton } from '../components/AddButton'
 
 const COLS = 'minmax(0,1.5fr) minmax(0,1.5fr) 96px 150px 80px 144px'
 
@@ -120,9 +121,7 @@ export function ServersPage() {
         eyebrow="Gateway"
         title="Servers"
         actions={
-          <Button variant="primary" onClick={() => setCreating(true)}>
-            <Plus /> New server
-          </Button>
+          <AddButton what="server" onClick={() => setCreating(true)} />
         }
       />
 
@@ -154,9 +153,7 @@ export function ServersPage() {
             hint={loaded ? 'Register an upstream MCP server and the gateway will expose it to your agents.' : undefined}
             action={
               loaded ? (
-                <Button variant="secondary" onClick={() => setCreating(true)}>
-                  <Plus /> New server
-                </Button>
+                <AddButton what="server" variant="secondary" onClick={() => setCreating(true)} />
               ) : undefined
             }
           />

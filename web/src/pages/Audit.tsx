@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
-import { Activity, ChevronRight, RotateCw, Waypoints, X } from 'lucide-react'
+import { Activity, ChevronRight, Waypoints, X } from 'lucide-react'
 import { TraceView } from '../components/TraceView'
 import { Button } from '../ui/components/button'
 import { Input } from '../ui/components/input'
@@ -29,6 +29,7 @@ import {
   type Outcome,
 } from '../api'
 import { absoluteTime, cn, relativeTime } from '../lib'
+import { RefreshButton } from '../components/RefreshButton'
 
 const PAGE = 25
 const ALL = '__all__'
@@ -136,9 +137,7 @@ function GatewayAudit() {
         eyebrow="Audit"
         title="MCP audit"
         actions={
-          <Button variant="secondary" onClick={load} disabled={busy}>
-            <RotateCw className={cn(busy && 'animate-spin')} /> Refresh
-          </Button>
+          <RefreshButton onClick={load} busy={busy} />
         }
       />
 

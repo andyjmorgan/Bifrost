@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { KeyRound, KeySquare, Plus, Trash2 } from 'lucide-react'
+import { KeyRound, KeySquare, Trash2 } from 'lucide-react'
 import { Button } from '../../ui/components/button'
 import { Input } from '../../ui/components/input'
 import { Checkbox } from '../../ui/components/checkbox'
@@ -19,6 +19,7 @@ import { tabPanelProps } from '../../components/Tabs'
 import { errorMessage } from '../../api'
 import { keyring, type AccessKey, type AccessKeyScope, type CreatedAccessKey } from '../../api/keyring'
 import { absoluteTime, cn, relativeTime } from '../../lib'
+import { AddButton } from '../../components/AddButton'
 
 const SCOPES: { value: AccessKeyScope; hint: string }[] = [
   { value: 'vault:read', hint: 'Read secrets, OAuth tokens and provider config.' },
@@ -92,9 +93,7 @@ export function KeyringAccessKeys({ tabs }: { tabs: ReactNode }) {
         eyebrow="Access"
         title="API keys"
         actions={
-          <Button variant="primary" onClick={() => setOpen(true)}>
-            <Plus /> New access key
-          </Button>
+          <AddButton what="access key" onClick={() => setOpen(true)} />
         }
       />
 
@@ -126,9 +125,7 @@ export function KeyringAccessKeys({ tabs }: { tabs: ReactNode }) {
             hint={loaded ? 'Create one to let the CLI or an agent call the keyring without a browser session.' : undefined}
             action={
               loaded ? (
-                <Button variant="secondary" onClick={() => setOpen(true)}>
-                  <Plus /> New access key
-                </Button>
+                <AddButton what="access key" variant="secondary" onClick={() => setOpen(true)} />
               ) : undefined
             }
           />

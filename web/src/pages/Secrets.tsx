@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowUpRight, Database, FileKey, KeyRound, Lock, Pencil, Plug, Plus, RefreshCw, RotateCw, Server, ShieldCheck, Terminal, Trash2, UserRound, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, Database, FileKey, KeyRound, Lock, Pencil, Plug, RefreshCw, Server, ShieldCheck, Terminal, Trash2, UserRound, type LucideIcon } from 'lucide-react'
 import { Button } from '../ui/components/button'
 import { Input } from '../ui/components/input'
 import { Textarea } from '../ui/components/textarea'
@@ -28,6 +28,8 @@ import { api, errorMessage, type CredentialDTO, type ServerDTO } from '../api'
 import { useMe } from '../me'
 import { keyring, type OAuthAccount, type OAuthProvider, type SaveSecretInput, type Secret, type SecretKind } from '../api/keyring'
 import { absoluteTime, cn, relativeTime } from '../lib'
+import { AddButton } from '../components/AddButton'
+import { RefreshButton } from '../components/RefreshButton'
 
 const PAGE_SIZE = 10
 
@@ -356,19 +358,11 @@ function CredentialList({ view }: { view: View }) {
         title={tab === 'secrets' ? 'Secrets' : 'OAuth accounts'}
         actions={
           tab === 'secrets' ? (
-            <Button variant="primary" onClick={newSecret}>
-              <Plus /> New secret
-            </Button>
+            <AddButton what="secret" onClick={newSecret} />
           ) : (
             <>
-              <Button variant="secondary" onClick={refresh} disabled={refreshing}>
-                <RotateCw className={cn(refreshing && 'animate-spin')} /> Refresh
-              </Button>
-              <Button variant="primary" asChild>
-                <Link to={CONNECT_ROUTE}>
-                  <Plug /> Connect account
-                </Link>
-              </Button>
+              <RefreshButton onClick={refresh} busy={refreshing} />
+              <AddButton what="OAuth account" to={CONNECT_ROUTE} />
             </>
           )
         }
@@ -416,9 +410,7 @@ function CredentialList({ view }: { view: View }) {
                 hint={secrets.length === 0 && loaded ? 'Store an API key, password, SSH key, connection string or certificate and agents can fetch it by name.' : undefined}
                 action={
                   secrets.length === 0 && loaded ? (
-                    <Button variant="secondary" onClick={newSecret}>
-                      <Plus /> New secret
-                    </Button>
+                    <AddButton what="secret" variant="secondary" onClick={newSecret} />
                   ) : kindFilter.length ? (
                     <Button variant="secondary" onClick={() => setKindFilter([])}>
                       Clear kind filter
@@ -526,11 +518,7 @@ function CredentialList({ view }: { view: View }) {
                 hint={accounts.length + serverTokens.length === 0 && loaded ? 'Connect a provider and the keyring keeps its access token fresh for you.' : undefined}
                 action={
                   accounts.length + serverTokens.length === 0 && loaded ? (
-                    <Button variant="secondary" asChild>
-                      <Link to={CONNECT_ROUTE}>
-                        <Plug /> Connect account
-                      </Link>
-                    </Button>
+                    <AddButton what="OAuth account" variant="secondary" to={CONNECT_ROUTE} />
                   ) : undefined
                 }
               />
