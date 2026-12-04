@@ -1,9 +1,10 @@
+import { useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Button } from '../ui/components/button'
 import { Logo } from '../components/Logo'
 import { Callout } from '../components/Callout'
 import { Fingerprint } from 'lucide-react'
-import { getConfig, login } from '../auth'
+import { enrollFactor, getConfig, login } from '../auth'
 import { keyringEnabled } from '../keyring'
 
 function MicrosoftIcon({ className }: { className?: string }) {
@@ -51,10 +52,17 @@ const providers = [
   { id: 'apple', name: 'Apple', icon: AppleIcon },
 ]
 
-export function LoginPage() {
+export function LoginPage({ setupPasskey = false }: { setupPasskey?: boolean }) {
+  const [setupError, setSetupError] = useState(false)
   const location = useLocation()
   const passkeyScope = getConfig()?.oidcPasskeyScope
   const returnTo = (location.state as { from?: string } | null)?.from
+  function selectProvider(provider: string) {
+    if (!setupPasskey) return login(returnTo, { provider })
+    setSetupError(false)
+    void enrollFactor('webauthn-register-passwordless', provider).catch(() => setSetupError(true))
+  }
+
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       <main className="flex flex-1 items-center justify-center p-4">
@@ -62,11 +70,13 @@ export function LoginPage() {
           <div className="flex flex-col items-center space-y-4">
             <Logo compact imageClassName="size-24" />
             <div className="space-y-2">
-              <h1 className="text-3xl font-semibold">Welcome back</h1>
+              <h1 className="text-3xl font-semibold">{setupPasskey ? 'Set up a sign-in passkey' : 'Welcome back'}</h1>
               <p className="text-muted-foreground">
-                {keyringEnabled()
-                  ? 'Sign in to manage your MCP servers and secrets'
-                  : 'Sign in to manage your MCP servers'}
+                {setupPasskey
+                  ? 'Choose the provider you usually use for Bifrost, then save your sign-in passkey.'
+                  : keyringEnabled()
+                    ? 'Sign in to manage your MCP servers and secrets'
+                    : 'Sign in to manage your MCP servers'}
               </p>
             </div>
           </div>
@@ -75,7 +85,8 @@ export function LoginPage() {
               This sign-in needs two-factor verification. Sign in again to verify with your provider.
             </Callout>
           )}
-          {passkeyScope && (
+          {setupError && <Callout tone="danger" className="text-left">Setup couldn’t open. Choose your provider to try again.</Callout>}
+          {!setupPasskey && passkeyScope && (
             <Button variant="primary" size="lg" className="w-full max-w-[15rem]" onClick={() => login(returnTo, { passkeyScope })}>
               <Fingerprint aria-hidden="true" />
               Sign in with a passkey
@@ -89,7 +100,7 @@ export function LoginPage() {
                 className="size-12 px-0"
                 title={`Sign in with ${provider.name}`}
                 aria-label={`Sign in with ${provider.name}`}
-                onClick={() => login(returnTo, { provider: provider.id })}
+                onClick={() => selectProvider(provider.id)}
               >
                 <provider.icon className="!size-6" />
               </Button>
