@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } fr
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { AppLayout } from './components/AppLayout'
-import { DEFAULT_ROUTE, isAuthed, rememberReturnTo, subscribeAuth } from './auth'
+import { DEFAULT_ROUTE, getConfig, isAuthed, rememberReturnTo, subscribeAuth } from './auth'
 import { useTheme } from './theme'
 import { api, type MeDTO } from './api'
 import { MeContext, meValue } from './me'
@@ -80,6 +80,7 @@ export function App() {
     <>
       <Routes>
         <Route path="/" element={<Root />} />
+        {getConfig()?.oidcPasskeyScope && <Route path="/setup/passkey" element={<LoginPage setupPasskey />} />}
         <Route path="/auth/callback" element={<AuthCallbackPage />} />
         <Route element={<AppShell />}>
           <Route path="/start" element={<GetStartedPage />} />

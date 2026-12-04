@@ -116,9 +116,13 @@ export function login(returnTo: string | undefined, method: LoginMethod): void {
 
 export type EnrollmentAction = 'CONFIGURE_TOTP' | 'webauthn-register' | 'webauthn-register-passwordless'
 
-export async function enrollFactor(action: EnrollmentAction): Promise<void> {
+export async function enrollFactor(action: EnrollmentAction, provider?: string): Promise<void> {
   if (!mgr) throw new Error('Sign in before setting up two-factor authentication.')
-  await mgr.signinRedirect({ state: action, extraQueryParams: { kc_action: action } })
+  await mgr.signinRedirect({
+    state: action,
+    prompt: provider ? 'login' : undefined,
+    extraQueryParams: provider ? { kc_action: action, kc_idp_hint: provider } : { kc_action: action },
+  })
 }
 
 /** The OIDC transaction state identifies enrollment. The returned status is only a UI notice. */
@@ -136,7 +140,11 @@ export async function completeLogin(): Promise<{ to: string; notice?: string }> 
   }
   const action = current.state
   if (action !== 'CONFIGURE_TOTP' && action !== 'webauthn-register' && action !== 'webauthn-register-passwordless') return { to }
-  const method = action === 'CONFIGURE_TOTP' ? 'Authenticator app' : 'Passkey or security key'
+  const method = {
+    CONFIGURE_TOTP: 'Authenticator app',
+    'webauthn-register': 'Passkey or security key',
+    'webauthn-register-passwordless': 'Sign-in passkey',
+  }[action]
   const status = params.get('kc_action_status')
   if (status === 'cancelled') return { to: '/profile', notice: method + ' setup cancelled.' }
   if (status === 'success') return { to: '/profile', notice: method + ' setup completed.' }
