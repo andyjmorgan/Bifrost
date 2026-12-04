@@ -23,6 +23,7 @@ type Config struct {
 	// where every request is attributed to DevOwner.
 	OIDCIssuer       string
 	OIDCWebClientID  string // SPA client id, accepted as audience for API calls
+	OIDCPasskeyScope string // optional browser scope selecting passkey sign-in
 	OIDCRequiredACR  string // exact signed authentication level required of OIDC callers
 	OIDCRequiredRole string // realm or client role the caller must hold
 	OIDCScope        string // scope advertised for MCP clients, e.g. mcp:gateway
@@ -77,6 +78,7 @@ func FromEnv() (Config, error) {
 		WebRoot:           os.Getenv("MCPGW_WEBROOT"),
 		OIDCIssuer:        os.Getenv("MCPGW_OIDC_ISSUER"),
 		OIDCWebClientID:   getenv("MCPGW_OIDC_WEB_CLIENT_ID", "mcp-gateway-web"),
+		OIDCPasskeyScope:  os.Getenv("MCPGW_OIDC_PASSKEY_SCOPE"),
 		OIDCRequiredACR:   os.Getenv("MCPGW_OIDC_REQUIRED_ACR"),
 		OIDCRequiredRole:  getenv("MCPGW_OIDC_REQUIRED_ROLE", "mcp-gateway-operator"),
 		OIDCScope:         getenv("MCPGW_OIDC_SCOPE", "mcp:gateway"),

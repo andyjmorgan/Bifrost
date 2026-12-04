@@ -92,8 +92,9 @@ export function rememberReturnTo(path: string): void {
   }
 }
 
-/** Begin the redirect to the IdP. `idpHint` is a Keycloak identity-provider alias. */
-export function login(returnTo?: string, idpHint?: string): void {
+type LoginMethod = { provider: string } | { passkeyScope: string }
+
+export function login(returnTo: string | undefined, method: LoginMethod): void {
   if (!mgr) {
     window.location.assign(returnTo && returnTo.startsWith('/') ? returnTo : DEFAULT_ROUTE)
     return
@@ -106,10 +107,14 @@ export function login(returnTo?: string, idpHint?: string): void {
   } catch {
     // storage unavailable: we land on the default route
   }
-  void mgr.signinRedirect(idpHint ? { extraQueryParams: { kc_idp_hint: idpHint } } : undefined)
+  if ('passkeyScope' in method) {
+    void mgr.signinRedirect({ scope: `${mgr.settings.scope} ${method.passkeyScope}`, prompt: 'login' })
+  } else {
+    void mgr.signinRedirect({ extraQueryParams: { kc_idp_hint: method.provider } })
+  }
 }
 
-export type EnrollmentAction = 'CONFIGURE_TOTP' | 'webauthn-register'
+export type EnrollmentAction = 'CONFIGURE_TOTP' | 'webauthn-register' | 'webauthn-register-passwordless'
 
 export async function enrollFactor(action: EnrollmentAction): Promise<void> {
   if (!mgr) throw new Error('Sign in before setting up two-factor authentication.')
@@ -130,7 +135,7 @@ export async function completeLogin(): Promise<{ to: string; notice?: string }> 
     // ignore
   }
   const action = current.state
-  if (action !== 'CONFIGURE_TOTP' && action !== 'webauthn-register') return { to }
+  if (action !== 'CONFIGURE_TOTP' && action !== 'webauthn-register' && action !== 'webauthn-register-passwordless') return { to }
   const method = action === 'CONFIGURE_TOTP' ? 'Authenticator app' : 'Passkey or security key'
   const status = params.get('kc_action_status')
   if (status === 'cancelled') return { to: '/profile', notice: method + ' setup cancelled.' }

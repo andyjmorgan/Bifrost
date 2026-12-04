@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ArrowUpRight, ChevronDown, Fingerprint, Info, LoaderCircle, ShieldCheck, Smartphone, UserRound, X } from 'lucide-react'
+import { ArrowUpRight, ChevronDown, Fingerprint, Info, KeyRound, LoaderCircle, ShieldCheck, Smartphone, UserRound, X } from 'lucide-react'
 import { DefinitionList, Definition } from '../components/DefinitionList'
 import { Badge } from '../ui/components/badge'
 import { Button } from '../ui/components/button'
@@ -10,26 +10,43 @@ import { useMe } from '../me'
 import { keyringEnabled } from '../keyring'
 import { keyring, type KeyringMe } from '../api/keyring'
 
-const methods = [
-  {
-    action: 'CONFIGURE_TOTP',
-    title: 'Authenticator app',
-    description: 'Use a code from your phone.',
-    button: 'Add authenticator app',
-    icon: Smartphone,
-    color: 'bg-accent-subtle text-accent-strong',
-  },
-  {
-    action: 'webauthn-register',
-    title: 'Passkey or security key',
-    description: 'Use your device unlock or a physical security key.',
-    button: 'Add passkey or security key',
-    icon: Fingerprint,
-    color: 'bg-info/10 text-info',
-  },
-] as const
+const signInPasskey = {
+  action: 'webauthn-register-passwordless',
+  title: 'Sign-in passkey',
+  description: 'Sign in directly with your device unlock or security key.',
+  button: 'Add sign-in passkey',
+  icon: Fingerprint,
+  color: 'bg-info/10 text-info',
+} as const
 
-function ProfileSecurity({ verified, issuer }: { verified: boolean; issuer: string }) {
+const authenticatorApp = {
+  action: 'CONFIGURE_TOTP',
+  title: 'Authenticator app',
+  description: 'Use a code from your phone.',
+  button: 'Add authenticator app',
+  icon: Smartphone,
+  color: 'bg-accent-subtle text-accent-strong',
+} as const
+
+const secondFactorKey = {
+  action: 'webauthn-register',
+  title: 'Passkey or security key',
+  description: 'Use your device unlock or a physical security key.',
+  button: 'Add passkey or security key',
+  icon: Fingerprint,
+  color: 'bg-info/10 text-info',
+} as const
+
+const securityKey = {
+  ...secondFactorKey,
+  title: 'Security key',
+  description: 'Use a key as a second factor after provider sign-in.',
+  button: 'Add second-factor security key',
+  icon: KeyRound,
+}
+
+function ProfileSecurity({ verified, issuer, directPasskeys }: { verified: boolean; issuer: string; directPasskeys: boolean }) {
+  const availableMethods = directPasskeys ? [signInPasskey, authenticatorApp, securityKey] : [authenticatorApp, secondFactorKey]
   const [pending, setPending] = useState<EnrollmentAction>()
   const [error, setError] = useState<EnrollmentAction>()
   const location = useLocation()
@@ -51,18 +68,18 @@ function ProfileSecurity({ verified, issuer }: { verified: boolean; issuer: stri
   return (
     <section aria-labelledby="security-title" className="space-y-5">
       <div>
-        <h2 id="security-title" className="text-[22px] leading-tight font-semibold tracking-tight sm:text-2xl">Two-factor authentication</h2>
+        <h2 id="security-title" className="text-[22px] leading-tight font-semibold tracking-tight sm:text-2xl">{directPasskeys ? 'Sign-in methods' : 'Two-factor authentication'}</h2>
         {verified ? (
           <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
             <ShieldCheck aria-hidden="true" className="size-[17px] shrink-0 text-success" />
             Verified for this sign-in
           </p>
-        ) : (
+        ) : !directPasskeys && (
           <p className="mt-2 text-sm leading-6 text-muted-foreground">Add a second factor to your sign-in.</p>
         )}
       </div>
       <div className="divide-y divide-border rounded-2xl border border-border bg-card">
-        {methods.map(({ action, title, description, button, icon: Icon, color }) => (
+        {availableMethods.map(({ action, title, description, button, icon: Icon, color }) => (
           <button
             key={action}
             type="button"
@@ -133,7 +150,7 @@ export function ProfilePage() {
         )}
       </header>
 
-      {cfg?.oidcIssuer && !cfg.devMode && <ProfileSecurity issuer={cfg.oidcIssuer} verified={me?.mfaVerified === true} />}
+      {cfg?.oidcIssuer && !cfg.devMode && <ProfileSecurity issuer={cfg.oidcIssuer} directPasskeys={!!cfg.oidcPasskeyScope} verified={me?.mfaVerified === true} />}
 
       <details open={cfg?.devMode || undefined} className="group/details border-t border-border">
         <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-sm py-4 text-sm font-medium hover:text-accent-strong [&::-webkit-details-marker]:hidden">
