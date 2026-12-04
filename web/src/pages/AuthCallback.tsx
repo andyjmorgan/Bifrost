@@ -17,7 +17,7 @@ export function AuthCallbackPage({ onSignInComplete }: { onSignInComplete: (chec
     exchange.current
       .then(({ to, notice }) => {
         if (cancelled) return
-        // Setup callbacks return a notice, including when a user cancels enrollment.
+        // Credential changes return a notice, including when the user cancels.
         onSignInComplete(!notice)
         navigate(to, { replace: true, state: notice ? { enrollmentNotice: notice } : null })
       })

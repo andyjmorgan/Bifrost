@@ -1,46 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { getAccessToken, getConfig } from '../auth'
+import { getConfig } from '../auth'
+import type { FactorEnrollment } from '../factorEnrollment'
 import { Button } from '../ui/components/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/components/dialog'
 
-const factorTypes = new Set(['otp', 'webauthn', 'webauthn-passwordless'])
-
-interface CredentialGroup {
-  type: string
-  userCredentialMetadatas?: unknown[]
-}
-
-async function needsSecondFactor(signal: AbortSignal): Promise<boolean> {
-  const issuer = getConfig()?.oidcIssuer
-  if (!issuer) return false
-  const token = await getAccessToken()
-  if (!token || signal.aborted) return false
-  const response = await fetch(issuer.replace(/\/$/, '') + '/account/credentials', {
-    headers: { Accept: 'application/json', Authorization: 'Bearer ' + token },
-    credentials: 'omit',
-    redirect: 'error',
-    cache: 'no-store',
-    signal,
-  })
-  if (!response.ok) return false
-  const groups: CredentialGroup[] = await response.json()
-  if (!Array.isArray(groups)) return false
-  const factors = groups.filter(group => factorTypes.has(group.type))
-  return factors.length > 0 && factors.every(group =>
-    Array.isArray(group.userCredentialMetadatas) && group.userCredentialMetadatas.length === 0)
-}
-
-export function MfaEnrollmentReminder({ onDismiss }: { onDismiss: () => void }) {
+export function MfaEnrollmentReminder({ status, onDismiss }: Pick<FactorEnrollment, 'status'> & { onDismiss: () => void }) {
   const navigate = useNavigate()
-  const [open, setOpen] = useState(false)
+  const open = Array.isArray(status) && status.every(group => !group.credentials.length) &&
+    status.some(group => group.createAction && (group.type !== 'webauthn-passwordless' || getConfig()?.oidcPasskeyScope))
   useEffect(() => {
-    const controller = new AbortController()
-    needsSecondFactor(controller.signal)
-      .then(missing => { if (!controller.signal.aborted) setOpen(missing) })
-      .catch(() => { /* An unavailable account service leaves elective sign-in uninterrupted. */ })
-    return () => controller.abort()
-  }, [])
+    if (status !== 'loading' && !open) onDismiss()
+  }, [status, open, onDismiss])
 
   if (!open) return null
   return (

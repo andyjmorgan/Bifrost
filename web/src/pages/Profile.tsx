@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { ArrowUpRight, ChevronDown, Fingerprint, Info, KeyRound, LoaderCircle, ShieldCheck, Smartphone, UserRound, X } from 'lucide-react'
+import { useLocation, useNavigate, useOutletContext } from 'react-router-dom'
+import { ArrowUpRight, ChevronDown, Fingerprint, Info, KeyRound, Plus, ShieldCheck, Smartphone, UserRound, X } from 'lucide-react'
 import { DefinitionList, Definition } from '../components/DefinitionList'
 import { Badge } from '../ui/components/badge'
 import { Button } from '../ui/components/button'
-import { enrollFactor, getConfig, type EnrollmentAction } from '../auth'
+import { enrollFactor, removeFactor, getConfig } from '../auth'
+import type { FactorEnrollment } from '../factorEnrollment'
 import { cn, initials } from '../lib'
 import { useMe } from '../me'
 import { keyringEnabled } from '../keyring'
 import { keyring, type KeyringMe } from '../api/keyring'
 
 const signInPasskey = {
+  types: ['webauthn-passwordless'],
+  empty: 'No sign-in passkeys registered.',
   action: 'webauthn-register-passwordless',
   title: 'Sign-in passkey',
   description: 'Sign in directly with your device unlock or security key.',
@@ -20,6 +23,8 @@ const signInPasskey = {
 } as const
 
 const authenticatorApp = {
+  types: ['otp'],
+  empty: 'No authenticator apps registered.',
   action: 'CONFIGURE_TOTP',
   title: 'Authenticator app',
   description: 'Use a code from your phone.',
@@ -29,6 +34,8 @@ const authenticatorApp = {
 } as const
 
 const secondFactorKey = {
+  types: ['webauthn', 'webauthn-passwordless'],
+  empty: 'No passkeys or security keys registered.',
   action: 'webauthn-register',
   title: 'Passkey or security key',
   description: 'Use your device unlock or a physical security key.',
@@ -39,80 +46,117 @@ const secondFactorKey = {
 
 const securityKey = {
   ...secondFactorKey,
+  types: ['webauthn'],
+  empty: 'No security keys registered.',
   title: 'Security key',
   description: 'Use a key as a second factor after provider sign-in.',
   button: 'Add second-factor security key',
   icon: KeyRound,
 }
 
-function ProfileSecurity({ verified, issuer, directPasskeys }: { verified: boolean; issuer: string; directPasskeys: boolean }) {
+function ProfileSecurity({ issuer, directPasskeys }: { issuer: string; directPasskeys: boolean }) {
   const availableMethods = directPasskeys ? [signInPasskey, authenticatorApp, securityKey] : [authenticatorApp, secondFactorKey]
-  const [pending, setPending] = useState<EnrollmentAction>()
-  const [error, setError] = useState<EnrollmentAction>()
+  const { status, retry } = useOutletContext<FactorEnrollment>()
+  const groups = Array.isArray(status) ? status : undefined
+  const count = groups?.reduce((total, group) => total + group.credentials.length, 0)
+  const enrollmentAvailable = groups?.some(group => availableMethods.some(method => method.action === group.createAction))
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
   const location = useLocation()
   const navigate = useNavigate()
   const notice: unknown = location.state?.enrollmentNotice
 
-  async function enroll(action: EnrollmentAction) {
-    setPending(action)
-    setError(undefined)
+  async function openAction(start: () => Promise<void>) {
+    setPending(true)
+    setError('')
     try {
-      await enrollFactor(action)
+      await start()
     } catch {
-      setError(action)
+      setError('Couldn’t open sign-in settings. Please try again.')
     } finally {
-      setPending(undefined)
+      setPending(false)
     }
   }
 
   return (
-    <section aria-labelledby="security-title" className="space-y-5">
+    <section aria-labelledby="security-title" className="space-y-4">
       <div>
         <h2 id="security-title" className="text-[22px] leading-tight font-semibold tracking-tight sm:text-2xl">{directPasskeys ? 'Sign-in methods' : 'Two-factor authentication'}</h2>
-        {verified ? (
-          <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
-            <ShieldCheck aria-hidden="true" className="size-[17px] shrink-0 text-success" />
-            Verified for this sign-in
-          </p>
-        ) : !directPasskeys && (
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">Add a second factor to your sign-in.</p>
-        )}
+        <div aria-live="polite" className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+          {count !== undefined && count > 0 && (
+            <>
+              <ShieldCheck aria-hidden="true" className="size-[18px] text-success" />
+              {!directPasskeys && <span className="border-r border-border pr-2 font-medium text-success">Enabled</span>}
+              <span>{count} registered {count === 1 ? 'method' : 'methods'}</span>
+            </>
+          )}
+          {count === 0 && (enrollmentAvailable ? 'Not set up' : 'No methods available')}
+          {status === 'loading' && 'Checking registered methods…'}
+          {status === 'unavailable' && (
+            <>
+              Couldn’t load your registered methods.
+              <Button variant="link" size="sm" onClick={retry}>Retry</Button>
+            </>
+          )}
+        </div>
       </div>
-      <div className="divide-y divide-border rounded-2xl border border-border bg-card">
-        {availableMethods.map(({ action, title, description, button, icon: Icon, color }) => (
-          <button
-            key={action}
-            type="button"
-            aria-label={button}
-            aria-describedby={action + '-description'}
-            aria-busy={pending === action}
-            disabled={!!pending}
-            onClick={() => enroll(action)}
-            className="group flex w-full cursor-pointer items-center gap-3.5 p-4 text-left first:rounded-t-2xl last:rounded-b-2xl hover:bg-elevated focus-visible:relative focus-visible:z-10 disabled:cursor-wait sm:gap-4 sm:px-5 sm:py-5"
-          >
-            <span className={cn('grid size-11 shrink-0 place-items-center rounded-xl', color)}>
-              <Icon aria-hidden="true" className="size-[23px]" strokeWidth={1.7} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-base font-semibold">{title}</span>
-              <span id={action + '-description'} className="mt-0.5 block text-sm leading-5 text-muted-foreground">{description}</span>
-              {error === action && <span role="alert" className="mt-1 block text-sm text-danger">Setup couldn’t open. Select this method to retry.</span>}
-            </span>
-            {pending === action
-              ? <LoaderCircle aria-label="Opening setup" className="size-4 shrink-0 text-accent motion-safe:animate-spin" />
-              : <span aria-hidden="true" className="flex shrink-0 items-center gap-1 text-sm font-medium text-accent-strong group-hover:text-foreground">
-                  Add <ArrowUpRight className="size-4" />
-                </span>}
-          </button>
-        ))}
+      <div className="divide-y divide-border overflow-hidden rounded-2xl border-border bg-card has-[section]:border">
+        {availableMethods.map(({ action, types, title, description, empty, button, icon: Icon, color }) => {
+          const matching = groups?.filter(group => types.some(type => type === group.type))
+          const credentials = matching?.flatMap(group => group.credentials) ?? []
+          const canAdd = matching ? matching.some(group => group.createAction === action) : status === 'unavailable'
+          if (groups && !canAdd && !credentials.length) return null
+          return (
+            <section key={action} aria-label={title} className="p-4 sm:px-5">
+              <div className="flex items-center gap-3">
+                <span className={cn('grid size-10 shrink-0 place-items-center rounded-xl', color)}>
+                  <Icon aria-hidden="true" className="size-[22px]" strokeWidth={1.7} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-semibold">{title}</h3>
+                  {!credentials.length && <p className="text-sm text-muted-foreground">{groups ? empty : description}</p>}
+                </div>
+                {canAdd && (
+                  <Button variant="outline" size="sm" aria-label={button} disabled={pending} onClick={() => openAction(() => enrollFactor(action))}>
+                    <Plus aria-hidden="true" /> Add
+                  </Button>
+                )}
+              </div>
+              {credentials.length > 0 && (
+                <ul className="mt-3 divide-y divide-border border-t border-border">
+                  {credentials.map(({ id, label, created, removable }, index) => {
+                    const name = label || (credentials.length > 1 ? title + ' ' + (index + 1) : title)
+                    const added = created ? new Date(created) : null
+                    return (
+                      <li key={id ?? index} className="flex items-center justify-between gap-2 pt-3 pb-3 last:pb-0 sm:pl-[3.25rem]">
+                        <div className="min-w-0">
+                          <p className="break-words text-sm font-medium">{name}</p>
+                          {added && Number.isFinite(added.getTime()) && (
+                            <p className="text-xs text-muted-foreground">Added <time dateTime={added.toISOString()}>{added.toLocaleDateString(undefined, { dateStyle: 'medium' })}</time></p>
+                          )}
+                        </div>
+                        {removable && id && (
+                          <Button variant="ghost" size="sm" aria-label={'Remove ' + name} disabled={pending} onClick={() => openAction(() => removeFactor(id))}>
+                            Remove
+                          </Button>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </section>
+          )
+        })}
       </div>
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <a className="inline-flex items-center gap-1 text-sm font-medium text-accent-strong hover:underline" href={issuer.replace(/\/$/, '') + '/account/account-security/signing-in'}>
         Manage sign-in methods <ArrowUpRight aria-hidden="true" className="size-4" />
       </a>
       {typeof notice === 'string' && (
         <div className="flex items-center justify-between gap-3 rounded-lg bg-elevated px-3 py-1.5">
           <p role="status" className="text-sm">{notice}</p>
-          <Button size="iconSm" variant="ghost" aria-label="Dismiss setup message" onClick={() => navigate(location.pathname + location.search, { replace: true, state: null })}>
+          <Button size="iconSm" variant="ghost" aria-label="Dismiss message" onClick={() => navigate(location.pathname + location.search, { replace: true, state: null })}>
             <X />
           </Button>
         </div>
@@ -150,7 +194,7 @@ export function ProfilePage() {
         )}
       </header>
 
-      {cfg?.oidcIssuer && !cfg.devMode && <ProfileSecurity issuer={cfg.oidcIssuer} directPasskeys={!!cfg.oidcPasskeyScope} verified={me?.mfaVerified === true} />}
+      {cfg?.oidcIssuer && !cfg.devMode && me?.type === 'oidc' && <ProfileSecurity issuer={cfg.oidcIssuer} directPasskeys={!!cfg.oidcPasskeyScope} />}
 
       <details open={cfg?.devMode || undefined} className="group/details border-t border-border">
         <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-sm py-4 text-sm font-medium hover:text-accent-strong [&::-webkit-details-marker]:hidden">
@@ -162,6 +206,7 @@ export function ProfilePage() {
           <Definition label="Subject" mono>{me?.subject || '—'}</Definition>
           <Definition label="User ID" mono>{me?.userId || '—'}</Definition>
           <Definition label="Session type">{me?.type || '—'}</Definition>
+          {me?.mfaVerified && <Definition label="Two-factor verification">Verified for this sign-in</Definition>}
           <Definition label="Scopes">
             <div className="flex flex-wrap gap-1">
               {me?.scopes?.length ? me.scopes.map((s) => <Badge key={s} mono variant="accent">{s}</Badge>) : '—'}

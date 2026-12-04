@@ -125,7 +125,12 @@ export async function enrollFactor(action: EnrollmentAction, provider?: string):
   })
 }
 
-/** The OIDC transaction state identifies enrollment. The returned status is only a UI notice. */
+export async function removeFactor(id: string): Promise<void> {
+  if (!mgr) throw new Error('Sign in before managing sign-in methods.')
+  await mgr.signinRedirect({ state: 'delete_credential', extraQueryParams: { kc_action: 'delete_credential:' + id } })
+}
+
+/** The OIDC transaction state identifies the credential action. The returned status is only a UI notice. */
 export async function completeLogin(): Promise<{ to: string; notice?: string }> {
   if (!mgr) return { to: DEFAULT_ROUTE }
   const params = new URLSearchParams(window.location.search)
@@ -139,13 +144,18 @@ export async function completeLogin(): Promise<{ to: string; notice?: string }> 
     // ignore
   }
   const action = current.state
+  const status = params.get('kc_action_status')
+  if (action === 'delete_credential') {
+    if (status === 'success') return { to: '/profile', notice: 'Sign-in method removed.' }
+    if (status === 'cancelled') return { to: '/profile', notice: 'Removal cancelled.' }
+    return { to: '/profile', notice: 'Removal could not be confirmed. Check your registered methods.' }
+  }
   if (action !== 'CONFIGURE_TOTP' && action !== 'webauthn-register' && action !== 'webauthn-register-passwordless') return { to }
   const method = {
     CONFIGURE_TOTP: 'Authenticator app',
     'webauthn-register': 'Passkey or security key',
     'webauthn-register-passwordless': 'Sign-in passkey',
   }[action]
-  const status = params.get('kc_action_status')
   if (status === 'cancelled') return { to: '/profile', notice: method + ' setup cancelled.' }
   if (status === 'success') return { to: '/profile', notice: method + ' setup completed.' }
   return { to: '/profile', notice: 'The provider did not confirm setup. You can try again.' }
