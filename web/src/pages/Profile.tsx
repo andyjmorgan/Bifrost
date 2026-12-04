@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ArrowUpRight, ChevronDown, Info, KeyRound, LoaderCircle, ShieldCheck, Smartphone, UserRound, X } from 'lucide-react'
+import { ArrowUpRight, ChevronDown, Fingerprint, Info, LoaderCircle, ShieldCheck, Smartphone, UserRound, X } from 'lucide-react'
 import { DefinitionList, Definition } from '../components/DefinitionList'
 import { Badge } from '../ui/components/badge'
 import { Button } from '../ui/components/button'
@@ -21,15 +21,15 @@ const methods = [
   },
   {
     action: 'webauthn-register',
-    title: 'Security key',
-    description: 'Plug in or tap a physical key.',
-    button: 'Add security key',
-    icon: KeyRound,
+    title: 'Passkey or security key',
+    description: 'Use your device unlock or a physical security key.',
+    button: 'Add passkey or security key',
+    icon: Fingerprint,
     color: 'bg-info/10 text-info',
   },
 ] as const
 
-function ProfileSecurity({ verified }: { verified: boolean }) {
+function ProfileSecurity({ verified, issuer }: { verified: boolean; issuer: string }) {
   const [pending, setPending] = useState<EnrollmentAction>()
   const [error, setError] = useState<EnrollmentAction>()
   const location = useLocation()
@@ -58,7 +58,7 @@ function ProfileSecurity({ verified }: { verified: boolean }) {
             Verified for this sign-in
           </p>
         ) : (
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">You’ll finish setup with your sign-in provider.</p>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">Add a second factor to your sign-in.</p>
         )}
       </div>
       <div className="divide-y divide-border rounded-2xl border border-border bg-card">
@@ -89,6 +89,9 @@ function ProfileSecurity({ verified }: { verified: boolean }) {
           </button>
         ))}
       </div>
+      <a className="inline-flex items-center gap-1 text-sm font-medium text-accent-strong hover:underline" href={issuer.replace(/\/$/, '') + '/account/account-security/signing-in'}>
+        Manage sign-in methods <ArrowUpRight aria-hidden="true" className="size-4" />
+      </a>
       {typeof notice === 'string' && (
         <div className="flex items-center justify-between gap-3 rounded-lg bg-elevated px-3 py-1.5">
           <p role="status" className="text-sm">{notice}</p>
@@ -130,7 +133,7 @@ export function ProfilePage() {
         )}
       </header>
 
-      {cfg && !cfg.devMode && <ProfileSecurity verified={me?.mfaVerified === true} />}
+      {cfg?.oidcIssuer && !cfg.devMode && <ProfileSecurity issuer={cfg.oidcIssuer} verified={me?.mfaVerified === true} />}
 
       <details open={cfg?.devMode || undefined} className="group/details border-t border-border">
         <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-sm py-4 text-sm font-medium hover:text-accent-strong [&::-webkit-details-marker]:hidden">
