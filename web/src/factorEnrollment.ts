@@ -7,7 +7,6 @@ export interface RegisteredFactor {
   id?: string
   label?: string
   created?: number
-  removable: boolean
 }
 
 interface FactorGroup {
@@ -25,7 +24,6 @@ export interface FactorEnrollment {
 interface AccountCredentialGroup {
   type: string
   createAction?: string
-  removeable?: boolean // Spelled this way in Keycloak's account API.
   userCredentialMetadatas?: { credential?: { id?: string; userLabel?: string; createdDate?: number } }[]
 }
 
@@ -44,7 +42,7 @@ async function readFactors(signal: AbortSignal): Promise<FactorGroup[]> {
   const raw: AccountCredentialGroup[] = await response.json()
   if (!Array.isArray(raw)) throw new Error('Missing credential groups')
   const groups: FactorGroup[] = []
-  for (const { type, createAction, removeable, userCredentialMetadatas } of raw) {
+  for (const { type, createAction, userCredentialMetadatas } of raw) {
     if (typeof type !== 'string') throw new Error('Missing credential type')
     if (type !== 'otp' && type !== 'webauthn' && type !== 'webauthn-passwordless') continue
     if (!Array.isArray(userCredentialMetadatas)) throw new Error('Missing credential metadata')
@@ -54,7 +52,6 @@ async function readFactors(signal: AbortSignal): Promise<FactorGroup[]> {
         id: credential.id,
         label: credential.userLabel?.trim(),
         created: credential.createdDate,
-        removable: removeable === true && !!credential.id,
       }
     })
     groups.push({ type, createAction, credentials })
@@ -83,11 +80,13 @@ export function useFactorEnrollment(subject: string | undefined, profileOpen: bo
     function onShow(event: PageTransitionEvent) { if (event.persisted) refresh() }
     function onVisibility() { if (document.visibilityState === 'visible') refresh() }
     if (profileOpen) {
+      window.addEventListener('focus', onVisibility)
       window.addEventListener('pageshow', onShow)
       document.addEventListener('visibilitychange', onVisibility)
     }
     return () => {
       controller.abort()
+      window.removeEventListener('focus', onVisibility)
       window.removeEventListener('pageshow', onShow)
       document.removeEventListener('visibilitychange', onVisibility)
     }

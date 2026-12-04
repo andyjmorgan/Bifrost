@@ -4,7 +4,7 @@ import { ArrowUpRight, ChevronDown, Fingerprint, Info, KeyRound, Plus, ShieldChe
 import { DefinitionList, Definition } from '../components/DefinitionList'
 import { Badge } from '../ui/components/badge'
 import { Button } from '../ui/components/button'
-import { enrollFactor, removeFactor, getConfig } from '../auth'
+import { enrollFactor, getConfig, type EnrollmentAction } from '../auth'
 import type { FactorEnrollment } from '../factorEnrollment'
 import { cn, initials } from '../lib'
 import { useMe } from '../me'
@@ -66,11 +66,13 @@ function ProfileSecurity({ issuer, directPasskeys }: { issuer: string; directPas
   const navigate = useNavigate()
   const notice: unknown = location.state?.enrollmentNotice
 
-  async function openAction(start: () => Promise<void>) {
+  const manageUrl = issuer.replace(/\/$/, '') + '/account/account-security/signing-in'
+
+  async function addMethod(action: EnrollmentAction) {
     setPending(true)
     setError('')
     try {
-      await start()
+      await enrollFactor(action)
     } catch {
       setError('Couldn’t open sign-in settings. Please try again.')
     } finally {
@@ -104,8 +106,8 @@ function ProfileSecurity({ issuer, directPasskeys }: { issuer: string; directPas
         {availableMethods.map(({ action, types, title, description, empty, button, icon: Icon, color }) => {
           const matching = groups?.filter(group => types.some(type => type === group.type))
           const credentials = matching?.flatMap(group => group.credentials) ?? []
-          const canAdd = matching ? matching.some(group => group.createAction === action) : status === 'unavailable'
-          if (groups && !canAdd && !credentials.length) return null
+          const canAdd = matching?.some(group => group.createAction === action)
+          if (status === 'unavailable' || (groups && !canAdd && !credentials.length)) return null
           return (
             <section key={action} aria-label={title} className="p-4 sm:px-5">
               <div className="flex items-center gap-3">
@@ -116,29 +118,29 @@ function ProfileSecurity({ issuer, directPasskeys }: { issuer: string; directPas
                   <h3 className="font-semibold">{title}</h3>
                   {!credentials.length && <p className="text-sm text-muted-foreground">{groups ? empty : description}</p>}
                 </div>
-                {canAdd && (
-                  <Button variant="outline" size="sm" aria-label={button} disabled={pending} onClick={() => openAction(() => enrollFactor(action))}>
+                {credentials.length > 0 && (
+                  <Button asChild variant="outline" size="sm">
+                    <a href={manageUrl} target="_blank" rel="noopener noreferrer" aria-label={`Manage ${title.toLowerCase()} in Keycloak (opens in a new tab)`}>
+                      Manage <ArrowUpRight aria-hidden="true" />
+                    </a>
+                  </Button>
+                )}
+                {credentials.length === 0 && canAdd && (
+                  <Button variant="outline" size="sm" aria-label={button} disabled={pending} onClick={() => addMethod(action)}>
                     <Plus aria-hidden="true" /> Add
                   </Button>
                 )}
               </div>
               {credentials.length > 0 && (
                 <ul className="mt-3 divide-y divide-border border-t border-border">
-                  {credentials.map(({ id, label, created, removable }, index) => {
+                  {credentials.map(({ id, label, created }, index) => {
                     const name = label || (credentials.length > 1 ? title + ' ' + (index + 1) : title)
                     const added = created ? new Date(created) : null
                     return (
-                      <li key={id ?? index} className="flex items-center justify-between gap-2 pt-3 pb-3 last:pb-0 sm:pl-[3.25rem]">
-                        <div className="min-w-0">
-                          <p className="break-words text-sm font-medium">{name}</p>
-                          {added && Number.isFinite(added.getTime()) && (
-                            <p className="text-xs text-muted-foreground">Added <time dateTime={added.toISOString()}>{added.toLocaleDateString(undefined, { dateStyle: 'medium' })}</time></p>
-                          )}
-                        </div>
-                        {removable && id && (
-                          <Button variant="ghost" size="sm" aria-label={'Remove ' + name} disabled={pending} onClick={() => openAction(() => removeFactor(id))}>
-                            Remove
-                          </Button>
+                      <li key={id ?? index} className="min-w-0 py-3 last:pb-0 sm:pl-[3.25rem]">
+                        <p className="break-words text-sm font-medium">{name}</p>
+                        {added && Number.isFinite(added.getTime()) && (
+                          <p className="text-xs text-muted-foreground">Added <time dateTime={added.toISOString()}>{added.toLocaleDateString(undefined, { dateStyle: 'medium' })}</time></p>
                         )}
                       </li>
                     )
@@ -150,9 +152,13 @@ function ProfileSecurity({ issuer, directPasskeys }: { issuer: string; directPas
         })}
       </div>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-      <a className="inline-flex items-center gap-1 text-sm font-medium text-accent-strong hover:underline" href={issuer.replace(/\/$/, '') + '/account/account-security/signing-in'}>
-        Manage sign-in methods <ArrowUpRight aria-hidden="true" className="size-4" />
-      </a>
+      {status === 'unavailable' && (
+        <Button asChild variant="outline" size="sm">
+          <a href={manageUrl} target="_blank" rel="noopener noreferrer" aria-label="Manage sign-in methods in Keycloak (opens in a new tab)">
+            Manage in Keycloak <ArrowUpRight aria-hidden="true" />
+          </a>
+        </Button>
+      )}
       {typeof notice === 'string' && (
         <div className="flex items-center justify-between gap-3 rounded-lg bg-elevated px-3 py-1.5">
           <p role="status" className="text-sm">{notice}</p>
