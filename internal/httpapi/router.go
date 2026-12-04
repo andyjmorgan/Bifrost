@@ -81,9 +81,13 @@ func (a *API) Router() http.Handler {
 	r.Use(middleware.Timeout(5 * time.Minute))
 
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
-	r.Get("/.well-known/mcp-client-metadata.json", func(w http.ResponseWriter, _ *http.Request) {
+	r.Get("/.well-known/mcp-client-metadata.json", func(w http.ResponseWriter, r *http.Request) {
+		client := a.oauth
+		if base := a.authn.Origin(r.Host); base != a.authn.PublicBase {
+			client = oauthclient.New(base, client.HTTP)
+		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(a.oauth.CIMDDocument())
+		_ = json.NewEncoder(w).Encode(client.CIMDDocument())
 	})
 	r.Handle("/.well-known/oauth-protected-resource", a.authn.ProtectedResourceMetadata())
 	r.Handle("/.well-known/oauth-protected-resource/*", a.authn.ProtectedResourceMetadata())
@@ -176,6 +180,12 @@ func (a *API) spa() http.HandlerFunc {
 				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 			}
 			fs.ServeHTTP(w, r)
+			return
+		}
+		// An OIDC callback needs the state and PKCE verifier stored under the
+		// origin that started sign-in. Serve its SPA and assets on that origin.
+		if r.URL.Path != "/auth/callback" && a.authn.Origin(r.Host) != a.authn.PublicBase {
+			http.Redirect(w, r, a.publicBase+r.URL.RequestURI(), http.StatusPermanentRedirect)
 			return
 		}
 		w.Header().Set("Cache-Control", "no-cache")

@@ -76,7 +76,7 @@ func main() {
 		os.Exit(1)
 	}
 	keys := auth.NewKeys(st, sealer)
-	authn := &auth.Authenticator{Keys: keys, Users: st, DevOwner: cfg.DevOwner, PublicBase: cfg.PublicBaseURL, MCPScope: cfg.OIDCScope, Issuer: cfg.OIDCIssuer}
+	authn := &auth.Authenticator{Keys: keys, Users: st, DevOwner: cfg.DevOwner, PublicBase: cfg.PublicBaseURL, LegacyPublicHosts: cfg.LegacyPublicHosts, MCPScope: cfg.OIDCScope, Issuer: cfg.OIDCIssuer}
 	if cfg.DevMode() {
 		log.Warn("DEV MODE: front-door auth disabled; every request runs as owner " + cfg.DevOwner)
 	} else {

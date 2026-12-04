@@ -306,3 +306,5 @@ cli/                 the bifrost credential CLI, its own Go module (cli/README.m
 ## License
 
 MIT.
+
+During a public hostname migration, set `MCPGW_PUBLIC_BASE_URL` to the canonical origin and list its previous HTTPS hostnames in `MCPGW_LEGACY_PUBLIC_HOSTS`. Browser routes on those hosts redirect permanently and keep the path and query. The sign-in callback and static assets remain available there for pending browser sessions. MCP, API, keyring and OAuth endpoints continue to serve clients on their original host. Set `MCPGW_KEYRING_SERVER_OAUTH_BASE_URL` to the registered Bifrost origin while downstream OAuth providers migrate their client registrations.

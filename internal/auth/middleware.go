@@ -22,13 +22,14 @@ type UserStore interface {
 // Everyone the identity provider lets in may run the gateway; what a person
 // reaches through it is decided by the grants on each server.
 type Authenticator struct {
-	OIDC       *OIDC // nil in dev mode
-	Keys       *Keys
-	Users      UserStore
-	DevOwner   string
-	PublicBase string
-	MCPScope   string // advertised in MCP challenges
-	Issuer     string
+	OIDC              *OIDC // nil in dev mode
+	Keys              *Keys
+	Users             UserStore
+	DevOwner          string
+	LegacyPublicHosts []string
+	PublicBase        string
+	MCPScope          string // advertised in MCP challenges
+	Issuer            string
 
 	seen sync.Map // user id -> time the store last confirmed them
 }
@@ -77,8 +78,16 @@ func bearerToken(h string) (string, bool) {
 	return strings.TrimSpace(tok), true
 }
 
-// Resource is the canonical resource URL for a request path.
-func (a *Authenticator) Resource(path string) string { return a.PublicBase + path }
+// Origin returns a configured HTTPS alias for clients still using it. Internal
+// service names and unknown Host headers always use the public origin.
+func (a *Authenticator) Origin(host string) string {
+	for _, alias := range a.LegacyPublicHosts {
+		if strings.EqualFold(strings.TrimSuffix(host, ":443"), alias) {
+			return "https://" + alias
+		}
+	}
+	return a.PublicBase
+}
 
 // Authenticate resolves the Authorization header. resource is accepted as an
 // extra audience for OIDC tokens (MCP clients get tokens for the exact URL).
@@ -169,13 +178,14 @@ func (a *Authenticator) RequireAPI(scope string) func(http.Handler) http.Handler
 func (a *Authenticator) RequireMCP() func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			resource := a.Resource(r.URL.Path)
+			base := a.Origin(r.Host)
+			resource := base + r.URL.Path
 			c, err := a.Authenticate(r.Context(), r, resource)
 			if err == nil && !c.Has(ScopeMCPExecute) {
 				err = fmt.Errorf("%w: key lacks %s", ErrForbidden, ScopeMCPExecute)
 			}
 			if err != nil {
-				prm := a.PublicBase + "/.well-known/oauth-protected-resource" + r.URL.Path
+				prm := base + "/.well-known/oauth-protected-resource" + r.URL.Path
 				challenge := fmt.Sprintf(`Bearer resource_metadata=%q`, prm)
 				if a.MCPScope != "" {
 					challenge += fmt.Sprintf(`, scope=%q`, a.MCPScope)
@@ -212,6 +222,6 @@ func (a *Authenticator) ProtectedResourceMetadata() http.Handler {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprintf(w, `{"resource":%q,"authorization_servers":[%q],%s"bearer_methods_supported":["header"],"resource_name":"Bifrost"}`,
-			a.PublicBase+suffix, a.Issuer, scopes)
+			a.Origin(r.Host)+suffix, a.Issuer, scopes)
 	})
 }

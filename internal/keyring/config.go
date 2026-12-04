@@ -55,7 +55,8 @@ type Config struct {
 	// UIBaseURL is where browsers are sent: after an OAuth callback, and when a page is requested
 	// on a legacy host. It is independent of OAuthRedirectBaseURL.
 	UIBaseURL string
-	// GatewayBaseURL is the gateway's own external base. The OAuth client that connects MCP servers
+	// GatewayBaseURL is the registered origin for outbound MCP OAuth. It can stay on an alias
+	// while downstream authorization servers migrate their client registrations. The OAuth client
 	// is built from it: its client metadata document and its callback live on the gateway.
 	GatewayBaseURL string
 	// RefreshGuard is HostConfig.RefreshGuard.
@@ -117,7 +118,7 @@ func LoadConfig(host HostConfig) (*Config, error) {
 		Keks:                 keks,
 		OAuthRedirectBaseURL: strings.TrimRight(firstNonEmpty(env("PUBLIC_BASE_URL"), hostBase+MountPrefix), "/"),
 		UIBaseURL:            strings.TrimRight(firstNonEmpty(env("UI_BASE_URL"), hostBase), "/"),
-		GatewayBaseURL:       hostBase,
+		GatewayBaseURL:       strings.TrimRight(firstNonEmpty(env("SERVER_OAUTH_BASE_URL"), hostBase), "/"),
 		RefreshGuard:         host.RefreshGuard,
 		LegacyHosts:          normalizeHosts(splitList(env("LEGACY_HOSTS"))),
 		OIDCRequiredACR:      host.OIDCRequiredACR,

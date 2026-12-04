@@ -12,11 +12,12 @@ import (
 
 // Config is the fully resolved runtime configuration.
 type Config struct {
-	ListenAddr    string
-	DSN           string
-	PublicBaseURL string // external base, no trailing slash, e.g. https://bifrost.donkeywork.dev
-	WebRoot       string // directory holding the built SPA; empty disables static serving
-	MasterKey     []byte // 32 bytes, AES-256-GCM key for secrets at rest
+	ListenAddr        string
+	DSN               string
+	PublicBaseURL     string   // external base, no trailing slash, e.g. https://bifrost.andrewmorgan.ai
+	LegacyPublicHosts []string // former HTTPS front doors, still serving machine clients
+	WebRoot           string   // directory holding the built SPA; empty disables static serving
+	MasterKey         []byte   // 32 bytes, AES-256-GCM key for secrets at rest
 
 	// Front-door OIDC (Keycloak). Empty issuer puts the server in dev mode
 	// where every request is attributed to DevOwner.
@@ -105,6 +106,7 @@ func FromEnv() (Config, error) {
 	c.MetaAllowIn, c.MetaAllowOut = list("MCPGW_META_ALLOW_IN"), list("MCPGW_META_ALLOW_OUT")
 	c.RuleHeaders = list("MCPGW_RULE_HEADERS")
 	c.LegacyProtocolVersions = list("MCPGW_LEGACY_PROTOCOL_VERSIONS")
+	c.LegacyPublicHosts = list("MCPGW_LEGACY_PUBLIC_HOSTS")
 	c.OIDCAudiences = list("MCPGW_OIDC_AUDIENCES")
 	var err error
 	if c.ConnectEnabled, err = boolEnv("MCPGW_CONNECT_ENABLED", false); err != nil {

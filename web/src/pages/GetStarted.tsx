@@ -12,8 +12,6 @@ import { keyringEnabled } from '../keyring'
 import { cn } from '../lib'
 
 const INSTALL = 'curl -fsSL https://raw.githubusercontent.com/andyjmorgan/Bifrost/main/cli/install.sh | sh'
-// The CLI's built-in address; any other gateway has to be named with BIFROST_ADDR.
-const CLI_DEFAULT_ADDR = 'https://bifrost.donkeywork.dev/keyring'
 const KEY = 'mcpg_your_key'
 // How many of the caller's servers the hero's fan-out names before "+N more".
 const FAN_OUT = 4
@@ -220,7 +218,7 @@ function ConnectCard({ base, mcpUrl }: { base: string; mcpUrl: string }) {
 
 function CliCard({ base }: { base: string }) {
   const addr = `${base}/keyring`
-  const setup = [...(addr !== CLI_DEFAULT_ADDR ? [`export BIFROST_ADDR=${addr}`] : []), 'bifrost auth login'].join('\n')
+  const setup = [`export BIFROST_ADDR=${addr}`, 'bifrost auth login'].join('\n')
 
   return (
     <Card icon={Terminal} tone="info" title="The bifrost CLI" hint="Secrets and OAuth tokens from your keyring, for scripts, CI and agents.">
