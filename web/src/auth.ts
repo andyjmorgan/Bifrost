@@ -131,7 +131,7 @@ export async function completeLogin(): Promise<{ to: string; notice?: string }> 
   }
   const action = current.state
   if (action !== 'CONFIGURE_TOTP' && action !== 'webauthn-register') return { to }
-  const method = action === 'CONFIGURE_TOTP' ? 'Authenticator app' : 'Security key'
+  const method = action === 'CONFIGURE_TOTP' ? 'Authenticator app' : 'Passkey or security key'
   const status = params.get('kc_action_status')
   if (status === 'cancelled') return { to: '/profile', notice: method + ' setup cancelled.' }
   if (status === 'success') return { to: '/profile', notice: method + ' setup completed.' }
