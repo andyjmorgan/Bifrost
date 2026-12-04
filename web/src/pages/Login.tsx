@@ -2,13 +2,9 @@ import { useLocation } from 'react-router-dom'
 import { Button } from '../ui/components/button'
 import { Logo } from '../components/Logo'
 import { Callout } from '../components/Callout'
-import { login } from '../auth'
+import { Fingerprint } from 'lucide-react'
+import { getConfig, login } from '../auth'
 import { keyringEnabled } from '../keyring'
-
-// Sign-in: the am.ai mark, a greeting and one icon button per identity provider (Keycloak
-// kc_idp_hint). There is deliberately no username/password option: every account signs in
-// through one of these providers. Same composition as the sandbox and chalk otherwise, so the
-// family of apps opens the same way.
 
 function MicrosoftIcon({ className }: { className?: string }) {
   return (
@@ -57,6 +53,7 @@ const providers = [
 
 export function LoginPage() {
   const location = useLocation()
+  const passkeyScope = getConfig()?.oidcPasskeyScope
   const returnTo = (location.state as { from?: string } | null)?.from
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
@@ -78,6 +75,12 @@ export function LoginPage() {
               This sign-in needs two-factor verification. Sign in again to verify with your provider.
             </Callout>
           )}
+          {passkeyScope && (
+            <Button variant="primary" size="lg" className="w-full max-w-[15rem]" onClick={() => login(returnTo, { passkeyScope })}>
+              <Fingerprint aria-hidden="true" />
+              Sign in with a passkey
+            </Button>
+          )}
           <div className="flex justify-center gap-4">
             {providers.map((provider) => (
               <Button
@@ -86,7 +89,7 @@ export function LoginPage() {
                 className="size-12 px-0"
                 title={`Sign in with ${provider.name}`}
                 aria-label={`Sign in with ${provider.name}`}
-                onClick={() => login(returnTo, provider.id)}
+                onClick={() => login(returnTo, { provider: provider.id })}
               >
                 <provider.icon className="!size-6" />
               </Button>

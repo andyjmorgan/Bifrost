@@ -64,6 +64,7 @@ Postgres needs pg_cron for the cache sweep in production; without it the worker'
 | `MCPGW_OIDC_ISSUER` | unset = dev mode | OIDC issuer for the UI and MCP bearer tokens |
 | `MCPGW_OIDC_WEB_CLIENT_ID` | `mcp-gateway-web` | SPA client id |
 | `MCPGW_OIDC_REQUIRED_ROLE` | `mcp-gateway-operator` | realm role required to sign in |
+| `MCPGW_OIDC_PASSKEY_SCOPE` | empty | Optional web client scope selecting a discoverable, user-verified Keycloak passkey flow. Enables direct sign-in and passwordless passkey enrollment in Profile. |
 | `MCPGW_OIDC_REQUIRED_ACR` | empty | exact authentication level required in OIDC access tokens by the gateway and keyring. Set this after configuring MFA in Keycloak |
 | `MCPGW_TOOLS_CACHE_TTL` | `5m` | tools and initialize cache lifetime; `0` disables |
 | `MCPGW_REFRESH_INTERVAL` | `4h` | worker cadence: the cache sweep and the audit retention purge. The keyring refreshes OAuth tokens, not the worker |

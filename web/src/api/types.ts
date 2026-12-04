@@ -16,6 +16,7 @@ export type APIKeyScope = 'api:read' | 'api:edit' | 'mcp:execute' | 'mcp:edit'
 export interface ConfigDTO {
   devMode: boolean
   oidcRequiredAcr?: string
+  oidcPasskeyScope?: string
   oidcIssuer?: string
   oidcClientId?: string
   publicBaseUrl: string

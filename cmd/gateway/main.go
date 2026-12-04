@@ -151,7 +151,7 @@ func main() {
 		Store: st, Keys: keys, Authn: authn, Conn: conn, OAuth: oauth, Keyring: kr.Source(), Gateway: gw, Recorder: rec, Cache: cw, ToolsTTL: cfg.ToolsCacheTTL, Log: log,
 		PublicBase: cfg.PublicBaseURL, SelfBase: selfBase, WebRoot: cfg.WebRoot,
 		Config: httpapi.ConfigDTO{OIDCRequiredACR: cfg.OIDCRequiredACR, DevMode: cfg.DevMode(), OIDCIssuer: cfg.OIDCIssuer, OIDCClientID: cfg.OIDCWebClientID,
-			PublicBaseURL: cfg.PublicBaseURL, Version: cfg.Version, MCPScope: cfg.OIDCScope, AllScopes: auth.AllScopes},
+			OIDCPasskeyScope: cfg.OIDCPasskeyScope, PublicBaseURL: cfg.PublicBaseURL, Version: cfg.Version, MCPScope: cfg.OIDCScope, AllScopes: auth.AllScopes},
 	})
 
 	go worker.New(st, log, cfg.RefreshInterval, cfg.AuditRetention).Run(ctx)
