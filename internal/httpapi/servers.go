@@ -354,7 +354,7 @@ func (a *API) applyAuth(ctx context.Context, s *store.Server, in AuthInput, by *
 			return "", err
 		}
 	case store.AuthOAuth:
-		return a.startOAuth(ctx, s, in.Scopes, "", by)
+		return a.startOAuth(ctx, s, keyringref.ServerOAuth{Scopes: in.Scopes}, by)
 	}
 	if err := a.store.UpsertCredential(ctx, cred); err != nil {
 		return "", err
@@ -415,12 +415,13 @@ func (a *API) warmTools(ctx context.Context, id uuid.UUID) {
 // The keyring does all of it and keeps the result: the provider it
 // discovered, the client it registered and, once consent has finished, the
 // tokens. The gateway's row is a reference to that connection.
-func (a *API) startOAuth(ctx context.Context, s *store.Server, scopes []string, returnTo string, by *auth.Caller) (string, error) {
+func (a *API) startOAuth(ctx context.Context, s *store.Server, in keyringref.ServerOAuth, by *auth.Caller) (string, error) {
 	if a.keyring == nil {
 		return "", keyringref.ErrOff
 	}
 	previous, _ := a.store.GetCredential(ctx, s.ID)
-	authorizeURL, ref, err := a.keyring.BeginServerOAuth(ctx, a.use(s, by), keyringref.ServerOAuth{URL: s.URL, Name: s.Name, Scopes: scopes, ReturnTo: returnTo})
+	in.URL, in.Name = s.URL, s.Name
+	authorizeURL, ref, err := a.keyring.BeginServerOAuth(ctx, a.use(s, by), in)
 	if err != nil {
 		return "", err
 	}
@@ -625,13 +626,11 @@ func (a *API) oauthStart(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if len(in.Scopes) == 0 {
-		// Ask again for what was granted last time.
-		if d := a.describe(r.Context(), s, cred); d != nil {
-			in.Scopes = d.Scopes
-		}
-	}
-	u, err := a.startOAuth(r.Context(), s, in.Scopes, in.ReturnTo, auth.CallerFrom(r.Context()))
+	// The issuer can add default scopes to the grant. Only an operator's override
+	// or current resource discovery belongs in a new authorization request.
+	u, err := a.startOAuth(r.Context(), s, keyringref.ServerOAuth{
+		Scopes: in.Scopes, ReturnTo: in.ReturnTo, Reauthorize: true,
+	}, auth.CallerFrom(r.Context()))
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, err.Error())
 		return

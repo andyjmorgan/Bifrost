@@ -233,7 +233,7 @@ func (s *Source) BeginServerOAuth(ctx context.Context, use keyringref.Use, in ke
 	}
 	ref := keyringref.Ref{Owner: keyringref.GatewayOwner, Kind: keyringref.KindOAuth, Provider: keyringref.ServerCredentialName(use.Slug), Account: keyringref.ServerAccount}
 	res, err := s.flow.BeginServer(asGateway(ctx, gatewayOwnerID, uuid.Nil, use), service.BeginServerParams{
-		Provider: ref.Provider, Name: in.Name, ServerURL: in.URL, Scopes: in.Scopes, ReturnTo: in.ReturnTo,
+		Provider: ref.Provider, Name: in.Name, ServerURL: in.URL, Scopes: in.Scopes, ReturnTo: in.ReturnTo, Reauthorize: in.Reauthorize,
 	})
 	if err != nil {
 		return "", keyringref.Ref{}, err
