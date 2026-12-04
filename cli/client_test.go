@@ -8,12 +8,14 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/zalando/go-keyring"
 
 	"github.com/andyjmorgan/Bifrost/cli/internal/credstore"
+	"github.com/andyjmorgan/Bifrost/cli/internal/identity"
 	"github.com/andyjmorgan/Bifrost/cli/internal/oauthdevice"
 )
 
@@ -427,5 +429,43 @@ func TestRequestAuthStorageFailure(t *testing.T) {
 	t.Cleanup(keyring.MockInit)
 	if _, err := requestAuth("https://vault.example"); !errors.Is(err, storageErr) {
 		t.Fatalf("want storage error preserved, got %v", err)
+	}
+}
+
+func TestPlatformHostRefreshesThePreviousLoginInPlace(t *testing.T) {
+	resetClientGlobals(t)
+	issuer := oauthServer(t, oauthdevice.TokenResponse{AccessToken: "new", RefreshToken: "rotated", ExpiresIn: 3600}, http.StatusOK)
+	if _, err := credstore.StoreCredential(identity.PreviousBifrostAddr, &credstore.Credential{
+		Type: credstore.TypeOAuth, Issuer: issuer.URL, ClientID: "cli", RefreshToken: "previous",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h, err := requestAuth(identity.BifrostAddr)
+	if err != nil || h["Authorization"] != "Bearer new" {
+		t.Fatalf("refresh did not supply the new token: %v", err)
+	}
+	c, _, err := credstore.ResolveCredential(identity.PreviousBifrostAddr)
+	if err != nil || c.RefreshToken != "rotated" {
+		t.Fatal("rotated token was not saved to the previous slot")
+	}
+	if _, err := keyring.Get("bifrost", identity.BifrostAddr); !errors.Is(err, keyring.ErrNotFound) {
+		t.Fatal("refresh created a second local credential")
+	}
+}
+
+func TestPlatformHostRequiresLoginForRetiredIssuer(t *testing.T) {
+	resetClientGlobals(t)
+	c := &credstore.Credential{Type: credstore.TypeOAuth, Issuer: "https://auth.donkeywork.dev/realms/Agents",
+		AccessToken: "old", ExpiresAt: time.Now().Add(time.Hour).Format(time.RFC3339)}
+	if _, err := credstore.StoreCredential(identity.PreviousBifrostAddr, c); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := requestAuth(identity.BifrostAddr); err == nil || !strings.Contains(err.Error(), "auth login --oauth --force") {
+		t.Fatalf("expected re-login instruction, got %v", err)
+	}
+	t.Setenv("VAULT_API_KEY", "environment-key")
+	h, err := requestAuth(identity.BifrostAddr)
+	if err != nil || h["X-Api-Key"] != "environment-key" {
+		t.Fatalf("environment API key did not take precedence: %v", err)
 	}
 }

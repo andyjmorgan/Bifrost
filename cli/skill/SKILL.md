@@ -1,7 +1,7 @@
 ---
 name: credential-manager
 description: >-
-  Retrieve and manage credentials from Bifrost (formerly the DonkeyWork Vault) via the
+  Retrieve and manage credentials from the Bifrost keyring via the
   `bifrost` CLI — API-key secrets, OAuth access tokens, and "what credentials exist + how
   to use them". Use whenever a task needs a stored secret/token (e.g. call an API, get a
   Microsoft/Google/GitHub OAuth token, fetch an API key) instead of hardcoding it.
@@ -10,10 +10,7 @@ allowed-tools: Bash(bifrost:*) Bash(~/.local/bin/bifrost:*) Bash(curl:*)
 
 # credential-manager — Bifrost credentials (via the `bifrost` CLI)
 
-`bifrost` is a small Go client for the **Bifrost keyring** HTTP API, the credential store
-that was the DonkeyWork Vault. It stores self-describing credentials (API keys + OAuth
-apps/tokens) encrypted at rest and returns them on demand. `bifrost` replaces the `dwvault`
-CLI: same commands, same output, new name.
+`bifrost` connects to the Bifrost keyring at `https://bifrost.andrewmorgan.ai/keyring`. Use it to retrieve API keys, OAuth tokens and other stored credentials.
 
 **Output discipline (important):** the requested secret/token is printed to **stdout
 only**, with no decoration, so it is safe for shell substitution and never needs to be
@@ -37,24 +34,15 @@ If it reports that no release has been published yet, build from source instead:
 Keep it current with `bifrost update` (`bifrost update --check` just reports). With no
 release published it says so and changes nothing.
 
-**Coming from `dwvault`:** nothing to redo. `bifrost` finds the login `dwvault` stored and
-copies it into its own store on first use, so do not ask the user to log in again unless
-`bifrost auth status` fails. A symlink named `dwvault` pointing at the `bifrost` binary
-keeps old scripts working under the old name.
-
 ## Connecting to Bifrost
 
-The keyring is a plain **HTTPS** service. The CLI's default address is the keyring on the
-Bifrost host; set `BIFROST_ADDR` to point it elsewhere:
+CLI releases from 0.3.2 onward use the production keyring by default. To select it explicitly, including on an older installation:
 
 ```bash
-export BIFROST_ADDR=https://bifrost.donkeywork.dev/keyring   # the CLI's default; self-hosters set their own
+export BIFROST_ADDR=https://bifrost.andrewmorgan.ai/keyring
 ```
 
-The address is a base URL and may carry a path prefix, as the default does: requests go to
-`<base>/api/v1/...`. Precedence: `--addr`, then `BIFROST_ADDR`, then `VAULT_ADDR` (still
-honoured, so an existing `VAULT_ADDR=https://vault.donkeywork.dev` keeps working), then
-the default.
+Address precedence is `--addr`, `BIFROST_ADDR`, `VAULT_ADDR`, then the built-in default. Keep the `/keyring` prefix. Run `bifrost auth status` to check the selected host and login. An existing Bifrost login carries over across the hostname change. If it belongs to the retired issuer, run `bifrost auth login --oauth --force` to sign in at `auth.andrewmorgan.ai`.
 
 Default identity is **OAuth device login**. `bifrost auth login` prints a browser activation URL,
 stores the IdP access/refresh token in the OS keyring (or a 0600 file fallback), and sends

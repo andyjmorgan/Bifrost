@@ -40,7 +40,7 @@ func TestFromArgs(t *testing.T) {
 
 func TestBifrostIdentity(t *testing.T) {
 	id := Bifrost()
-	if id.DefaultAddr != "https://bifrost.donkeywork.dev/keyring" {
+	if id.DefaultAddr != "https://bifrost.andrewmorgan.ai/keyring" {
 		t.Errorf("DefaultAddr = %q", id.DefaultAddr)
 	}
 	if want := []string{"BIFROST_ADDR", "VAULT_ADDR"}; !reflect.DeepEqual(id.AddrEnv, want) {

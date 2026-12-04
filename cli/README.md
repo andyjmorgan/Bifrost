@@ -73,7 +73,7 @@ bifrost auth logout    # forget the stored credential
 
 The API is the Vault API, unchanged, in two places:
 
-- on the Bifrost host under the `/keyring` prefix: `https://bifrost.donkeywork.dev/keyring/api/v1/...`
+- on the Bifrost host under the `/keyring` prefix: `https://bifrost.andrewmorgan.ai/keyring/api/v1/...`
 - on the original Vault host at the root: `https://vault.donkeywork.dev/api/v1/...`
 
 The address is a base URL. Requests go to `<base>/api/...`, so a base with a path prefix and one without both work, with or without a trailing slash.
@@ -85,11 +85,11 @@ The CLI takes the address from the first of these that is set:
 | 1 | `--addr` | |
 | 2 | `BIFROST_ADDR` | |
 | 3 | `VAULT_ADDR` | Still honoured, so an existing `VAULT_ADDR=https://vault.donkeywork.dev` keeps working. |
-| 4 | default | `https://bifrost.donkeywork.dev/keyring` |
+| 4 | default | `https://bifrost.andrewmorgan.ai/keyring` |
 
 An address with no scheme is taken as `http://`. Give a full `https://...` URL for TLS.
 
-The stored login is kept per base URL, so `https://bifrost.donkeywork.dev/keyring` and `https://vault.donkeywork.dev` each have their own entry.
+On upgrade, the new default reuses the saved Bifrost login under its previous hostname, including its logout marker. An existing login under the new address takes precedence. If the OAuth login belongs to the retired issuer, run `bifrost auth login --oauth --force`. Other logins are stored per base URL, so `https://bifrost.andrewmorgan.ai/keyring` and `https://vault.donkeywork.dev` each have their own entry.
 
 Other global options:
 
@@ -187,7 +187,7 @@ ln -s bifrost ~/.local/bin/dwvault
 
 | | as `bifrost` | as `dwvault` |
 |---|---|---|
-| Default address | `https://bifrost.donkeywork.dev/keyring` | `https://vault.donkeywork.dev` |
+| Default address | `https://bifrost.andrewmorgan.ai/keyring` | `https://vault.donkeywork.dev` |
 | Address variables | `BIFROST_ADDR`, then `VAULT_ADDR` | `VAULT_ADDR` |
 | Keyring service | `bifrost` | `dwvault` |
 | Config directory | `~/.config/bifrost` | `~/.config/dwvault` |
@@ -236,7 +236,6 @@ Nothing needs doing to keep working, and nobody has to log in again.
 
 Things to know:
 
-- Until the keyring is live on the Bifrost host, the default address answers with Bifrost's web app, and the CLI reports that a web page answered instead of the API. Use `--addr https://vault.donkeywork.dev`, or leave `VAULT_ADDR` set, in the meantime.
 - After the copy, `bifrost` and `dwvault` each hold the same OAuth refresh token and refresh it separately. That is fine with Keycloak's default settings. If the realm is set to revoke a refresh token once used, the first of the two to refresh would log the other out; log in again with that one.
 - `VAULT_API_KEY` is still the variable for an access key under both names. The keys are the same `dwv_...` keys.
 - `VAULT_NO_UPDATE_CHECK=1` still silences the update notice. `BIFROST_NO_UPDATE_CHECK=1` does too.

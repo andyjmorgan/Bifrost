@@ -137,7 +137,11 @@ func cmdAuthLogout() *cobra.Command {
 		Short: "Remove the stored credential for the " + identity.Current().Product + " host",
 		RunE: func(_ *cobra.Command, _ []string) error {
 			base := httpBaseURL()
-			if err := credstore.Delete(base); err != nil {
+			storedHost, err := credstore.StorageHost(base)
+			if err != nil {
+				return err
+			}
+			if err := credstore.Delete(storedHost); err != nil {
 				return err
 			}
 			cfg, err := config.Load()
@@ -148,9 +152,9 @@ func cmdAuthLogout() *cobra.Command {
 			// stops it being picked up again; without one the logout would not stick.
 			legacy := identity.Current().Legacy
 			if legacy != nil {
-				cfg.Hosts[base] = config.Host{LoggedOut: true}
+				cfg.Hosts[storedHost] = config.Host{LoggedOut: true}
 			} else {
-				delete(cfg.Hosts, base)
+				delete(cfg.Hosts, storedHost)
 			}
 			if err := config.Save(cfg); err != nil {
 				return err
@@ -193,11 +197,15 @@ func loginAPIKey(base string, cfg *config.Config) error {
 	if err != nil {
 		return fmt.Errorf("key not accepted by %s: %w", base, err)
 	}
-	store, err := credstore.Store(base, key)
+	storedHost, err := credstore.StorageHost(base)
 	if err != nil {
 		return err
 	}
-	cfg.Hosts[base] = config.Host{Account: accountName(me), Store: store, Auth: config.AuthAPIKey}
+	store, err := credstore.Store(storedHost, key)
+	if err != nil {
+		return err
+	}
+	cfg.Hosts[storedHost] = config.Host{Account: accountName(me), Store: store, Auth: config.AuthAPIKey}
 	if err := config.Save(cfg); err != nil {
 		return err
 	}
@@ -253,11 +261,15 @@ func loginOAuth(base string, cfg *config.Config) error {
 	updateOAuthCredential(cred, tok)
 	claims := oauthdevice.DecodeClaims(tok.AccessToken)
 	cred.Account = firstNonEmpty(claims.Email, claims.PreferredUsername, claims.Subject)
-	store, err := credstore.StoreCredential(base, cred)
+	storedHost, err := credstore.StorageHost(base)
 	if err != nil {
 		return err
 	}
-	cfg.Hosts[base] = config.Host{Account: cred.Account, Store: store, Auth: config.AuthOAuth}
+	store, err := credstore.StoreCredential(storedHost, cred)
+	if err != nil {
+		return err
+	}
+	cfg.Hosts[storedHost] = config.Host{Account: cred.Account, Store: store, Auth: config.AuthOAuth}
 	if err := config.Save(cfg); err != nil {
 		return err
 	}

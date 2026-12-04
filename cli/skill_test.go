@@ -27,7 +27,7 @@ func TestSkill_Bifrost(t *testing.T) {
 		"always consume it via `$(bifrost ...)` substitution",
 		"bifrost credentials list",
 		"bifrost oauth get <provider>",
-		"BIFROST_ADDR=https://bifrost.donkeywork.dev/keyring",
+		"BIFROST_ADDR=https://bifrost.andrewmorgan.ai/keyring",
 		"`VAULT_ADDR`",
 	}, neverPrint...) {
 		if !strings.Contains(md, want) {

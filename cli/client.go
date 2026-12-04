@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/andyjmorgan/Bifrost/cli/internal/credstore"
+	"github.com/andyjmorgan/Bifrost/cli/internal/identity"
 	"github.com/andyjmorgan/Bifrost/cli/internal/oauthdevice"
 	"github.com/andyjmorgan/Bifrost/cli/internal/vaultapi"
 )
@@ -63,6 +64,9 @@ func requestAuth(base string) (map[string]string, error) {
 }
 
 func oauthAccessToken(base string, c *credstore.Credential, src credstore.Source) (string, error) {
+	if (base == identity.BifrostAddr || base == identity.PreviousBifrostAddr) && c.Issuer == "https://auth.donkeywork.dev/realms/Agents" {
+		return "", fmt.Errorf("this login belongs to the retired issuer; run `%s auth login --oauth --force` to sign in again", name())
+	}
 	if c.AccessToken != "" && !expiresSoon(c.ExpiresAt) {
 		return c.AccessToken, nil
 	}
@@ -79,7 +83,11 @@ func oauthAccessToken(base string, c *credstore.Credential, src credstore.Source
 	}
 	updateOAuthCredential(c, tok)
 	if src != credstore.SourceEnv {
-		if _, err := credstore.StoreCredential(base, c); err != nil {
+		storedHost, err := credstore.StorageHost(base)
+		if err != nil {
+			return "", err
+		}
+		if _, err := credstore.StoreCredential(storedHost, c); err != nil {
 			return "", err
 		}
 	}

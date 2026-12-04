@@ -20,7 +20,7 @@ func TestDefaultAddr(t *testing.T) {
 		env  map[string]string
 		want string
 	}{
-		{"bifrost default", identity.Bifrost(), nil, "https://bifrost.donkeywork.dev/keyring"},
+		{"bifrost default", identity.Bifrost(), nil, "https://bifrost.andrewmorgan.ai/keyring"},
 		{"bifrost BIFROST_ADDR", identity.Bifrost(), map[string]string{"BIFROST_ADDR": "https://b.example/keyring"}, "https://b.example/keyring"},
 		{"bifrost VAULT_ADDR fallback", identity.Bifrost(), map[string]string{"VAULT_ADDR": "https://vault.donkeywork.dev"}, "https://vault.donkeywork.dev"},
 		{"bifrost BIFROST_ADDR beats VAULT_ADDR", identity.Bifrost(),
@@ -42,17 +42,17 @@ func TestDefaultAddr(t *testing.T) {
 
 func TestBaseURL(t *testing.T) {
 	for in, want := range map[string]string{
-		"https://bifrost.donkeywork.dev/keyring":   "https://bifrost.donkeywork.dev/keyring",
-		"https://bifrost.donkeywork.dev/keyring/":  "https://bifrost.donkeywork.dev/keyring",
-		"https://bifrost.donkeywork.dev/keyring//": "https://bifrost.donkeywork.dev/keyring",
-		"https://vault.donkeywork.dev":             "https://vault.donkeywork.dev",
-		"https://vault.donkeywork.dev/":            "https://vault.donkeywork.dev",
-		"http://localhost:8080":                    "http://localhost:8080",
-		"http://localhost:8080/keyring":            "http://localhost:8080/keyring",
-		"localhost:8080":                           "http://localhost:8080",
-		"localhost:8080/keyring/":                  "http://localhost:8080/keyring",
-		"  https://vault.example  ":                "https://vault.example",
-		"https://h.example/a/b":                    "https://h.example/a/b",
+		"https://bifrost.andrewmorgan.ai/keyring":   "https://bifrost.andrewmorgan.ai/keyring",
+		"https://bifrost.andrewmorgan.ai/keyring/":  "https://bifrost.andrewmorgan.ai/keyring",
+		"https://bifrost.andrewmorgan.ai/keyring//": "https://bifrost.andrewmorgan.ai/keyring",
+		"https://vault.donkeywork.dev":              "https://vault.donkeywork.dev",
+		"https://vault.donkeywork.dev/":             "https://vault.donkeywork.dev",
+		"http://localhost:8080":                     "http://localhost:8080",
+		"http://localhost:8080/keyring":             "http://localhost:8080/keyring",
+		"localhost:8080":                            "http://localhost:8080",
+		"localhost:8080/keyring/":                   "http://localhost:8080/keyring",
+		"  https://vault.example  ":                 "https://vault.example",
+		"https://h.example/a/b":                     "https://h.example/a/b",
 	} {
 		if got := baseURL(in); got != want {
 			t.Errorf("baseURL(%q) = %q, want %q", in, got, want)
@@ -68,7 +68,7 @@ func TestAddrFlagAndEnvPrecedence(t *testing.T) {
 		args          []string
 		want          string
 	}{
-		{name: "default", want: "https://bifrost.donkeywork.dev/keyring"},
+		{name: "default", want: "https://bifrost.andrewmorgan.ai/keyring"},
 		{name: "VAULT_ADDR", vaul: "https://v.example/", want: "https://v.example"},
 		{name: "BIFROST_ADDR", bifrost: "https://b.example/keyring/", vaul: "https://v.example", want: "https://b.example/keyring"},
 		{name: "flag", bifrost: "https://b.example/keyring", vaul: "https://v.example",

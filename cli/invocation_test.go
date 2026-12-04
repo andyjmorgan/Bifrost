@@ -114,7 +114,7 @@ func TestInvocationName_BifrostHelp(t *testing.T) {
 		env  map[string]string
 		want string
 	}{
-		{"default", nil, `(default "https://bifrost.donkeywork.dev/keyring")`},
+		{"default", nil, `(default "https://bifrost.andrewmorgan.ai/keyring")`},
 		{"VAULT_ADDR", map[string]string{"VAULT_ADDR": "https://vault.donkeywork.dev"}, `(default "https://vault.donkeywork.dev")`},
 		{"BIFROST_ADDR first", map[string]string{"BIFROST_ADDR": "https://b.example/keyring", "VAULT_ADDR": "https://v.example"},
 			`(default "https://b.example/keyring")`},

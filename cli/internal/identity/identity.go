@@ -14,11 +14,12 @@ import (
 )
 
 const (
-	bifrostName = "bifrost"
-	dwvaultName = "dwvault"
+	PreviousBifrostAddr = "https://bifrost.donkeywork.dev/keyring"
+	bifrostName         = "bifrost"
+	dwvaultName         = "dwvault"
 
 	// BifrostAddr is the keyring API as Bifrost serves it: the Vault API under a path prefix.
-	BifrostAddr = "https://bifrost.donkeywork.dev/keyring"
+	BifrostAddr = "https://bifrost.andrewmorgan.ai/keyring"
 	// VaultAddr is the original Vault host, which keeps serving the same API at the root.
 	VaultAddr = "https://vault.donkeywork.dev"
 )
@@ -77,7 +78,7 @@ func Bifrost() Identity {
 			KeyringService: dwvaultName,
 			// The two hosts are one server, so a login made against the Vault host is the
 			// login for the keyring on the Bifrost host.
-			HostAliases: map[string]string{BifrostAddr: VaultAddr},
+			HostAliases: map[string]string{BifrostAddr: VaultAddr, PreviousBifrostAddr: VaultAddr},
 		},
 	}
 }

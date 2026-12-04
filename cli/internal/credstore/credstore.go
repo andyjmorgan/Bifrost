@@ -85,11 +85,44 @@ func Resolve(host string) (key string, src Source, err error) {
 	return c.Secret, src, nil
 }
 
+// StorageHost selects the local login slot for a network address. Upgraded clients
+// reuse the previous Bifrost slot in place so refreshes and logout work across
+// versions. A login already made at the new address takes precedence.
+func StorageHost(host string) (string, error) {
+	id := identity.Current()
+	if host != identity.BifrostAddr || id.Name != "bifrost" {
+		return host, nil
+	}
+	repairSessionBus()
+	cfg, err := config.Load()
+	if err != nil {
+		return "", err
+	}
+	for _, candidate := range []string{host, identity.PreviousBifrostAddr} {
+		if _, ok := cfg.Hosts[candidate]; ok {
+			return candidate, nil
+		}
+		// The credential can exist even if saving its host record failed.
+		entry, err := lookup(id.KeyringService, id.ConfigDir, candidate)
+		if err != nil {
+			return "", err
+		}
+		if entry.raw != "" {
+			return candidate, nil
+		}
+	}
+	return host, nil
+}
+
 // ResolveCredential returns the full stored credential for host and where it came from,
 // honouring the env > keyring > file precedence, then the predecessor CLI's stores.
 func ResolveCredential(host string) (*Credential, Source, error) {
 	if v := os.Getenv(envVar); v != "" {
 		return &Credential{Type: TypeAPIKey, Secret: v}, SourceEnv, nil
+	}
+	host, err := StorageHost(host)
+	if err != nil {
+		return nil, "", err
 	}
 	id := identity.Current()
 	repairSessionBus()

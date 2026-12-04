@@ -451,3 +451,36 @@ func TestDwvaultIdentity_UsesOldNamesOnly(t *testing.T) {
 		t.Fatal("dwvault logout should remove the dwvault entry")
 	}
 }
+
+func TestBifrostHostChangeSelectsLocalSlot(t *testing.T) {
+	legacyEnv(t)
+	old, next := identity.PreviousBifrostAddr, identity.BifrostAddr
+	slot := func(want string) {
+		t.Helper()
+		if got, err := StorageHost(next); err != nil || got != want {
+			t.Fatalf("storage host = %q, %v; want %q", got, err, want)
+		}
+	}
+	slot(next)
+	if _, err := Store(old, "older"); err != nil {
+		t.Fatal(err)
+	}
+	slot(old) // A credential can predate its config record.
+	if _, _, err := ResolveCredential("https://unrelated.example/keyring"); !errors.Is(err, ErrNotFound) {
+		t.Fatal("credential was shared with an unrelated host")
+	}
+	if _, err := Store(next, "newer"); err != nil {
+		t.Fatal(err)
+	}
+	slot(next)
+	if err := Delete(next); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.Save(&config.Config{Hosts: map[string]config.Host{next: {LoggedOut: true}}}); err != nil {
+		t.Fatal(err)
+	}
+	slot(next)
+	if _, _, err := ResolveCredential(next); !errors.Is(err, ErrNotFound) {
+		t.Fatal("logout revived the previous credential")
+	}
+}
