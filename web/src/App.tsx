@@ -7,6 +7,7 @@ import { useTheme } from './theme'
 import { api, type MeDTO } from './api'
 import { MeContext, meValue } from './me'
 import { LoginPage } from './pages/Login'
+import { MfaEnrollmentReminder } from './components/MfaEnrollmentReminder'
 import { AuthCallbackPage } from './pages/AuthCallback'
 import { ServersPage } from './pages/Servers'
 import { ServerDetailPage } from './pages/ServerDetail'
@@ -40,7 +41,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
 }
 
 // The signed-in shell: loads the caller and renders the app chrome around the active route.
-function AppShell() {
+function AppShell({ checkEnrollment, dismissReminder }: { checkEnrollment: boolean; dismissReminder: () => void }) {
   const [me, setMe] = useState<MeDTO | null>(null)
   const authed = useAuthed()
   useEffect(() => {
@@ -56,6 +57,9 @@ function AppShell() {
       <MeContext.Provider value={value}>
         <AppLayout>
           <Outlet />
+          {checkEnrollment && me?.type === 'oidc' && (
+            <MfaEnrollmentReminder onDismiss={dismissReminder} />
+          )}
         </AppLayout>
       </MeContext.Provider>
     </RequireAuth>
@@ -76,13 +80,14 @@ function Root() {
 
 export function App() {
   const theme = useTheme()
+  const [checkEnrollment, setCheckEnrollment] = useState(false)
   return (
     <>
       <Routes>
         <Route path="/" element={<Root />} />
         {getConfig()?.oidcPasskeyScope && <Route path="/setup/passkey" element={<LoginPage setupPasskey />} />}
-        <Route path="/auth/callback" element={<AuthCallbackPage />} />
-        <Route element={<AppShell />}>
+        <Route path="/auth/callback" element={<AuthCallbackPage onSignInComplete={setCheckEnrollment} />} />
+        <Route element={<AppShell checkEnrollment={checkEnrollment} dismissReminder={() => setCheckEnrollment(false)} />}>
           <Route path="/start" element={<GetStartedPage />} />
           <Route path="/portal" element={<PortalPage />} />
           <Route path="/servers" element={<ServersPage />} />

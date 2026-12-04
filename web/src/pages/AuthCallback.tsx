@@ -6,7 +6,7 @@ import { Button } from '../ui/components/button'
 import { completeLogin } from '../auth'
 
 /** /auth/callback: finish the OIDC code exchange, then land on the remembered route. */
-export function AuthCallbackPage() {
+export function AuthCallbackPage({ onSignInComplete }: { onSignInComplete: (checkEnrollment: boolean) => void }) {
   const navigate = useNavigate()
   const [error, setError] = useState<string>()
   const exchange = useRef<ReturnType<typeof completeLogin> | null>(null)
@@ -17,6 +17,8 @@ export function AuthCallbackPage() {
     exchange.current
       .then(({ to, notice }) => {
         if (cancelled) return
+        // Setup callbacks return a notice, including when a user cancels enrollment.
+        onSignInComplete(!notice)
         navigate(to, { replace: true, state: notice ? { enrollmentNotice: notice } : null })
       })
       .catch((e: unknown) => {
@@ -25,7 +27,7 @@ export function AuthCallbackPage() {
     return () => {
       cancelled = true
     }
-  }, [navigate])
+  }, [navigate, onSignInComplete])
   return (
     <div className="flex min-h-dvh items-center justify-center bg-background p-4 text-foreground">
       <div className="w-full max-w-sm space-y-6 text-center">
