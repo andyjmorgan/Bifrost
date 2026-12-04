@@ -125,11 +125,6 @@ export async function enrollFactor(action: EnrollmentAction, provider?: string):
   })
 }
 
-export async function removeFactor(id: string): Promise<void> {
-  if (!mgr) throw new Error('Sign in before managing sign-in methods.')
-  await mgr.signinRedirect({ state: 'delete_credential', extraQueryParams: { kc_action: 'delete_credential:' + id } })
-}
-
 /** The OIDC transaction state identifies the credential action. The returned status is only a UI notice. */
 export async function completeLogin(): Promise<{ to: string; notice?: string }> {
   if (!mgr) return { to: DEFAULT_ROUTE }
