@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes, useLocation, useMatch } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { AppLayout } from './components/AppLayout'
 import { DEFAULT_ROUTE, getConfig, isAuthed, rememberReturnTo, subscribeAuth } from './auth'
+import { useFactorEnrollment } from './factorEnrollment'
 import { useTheme } from './theme'
 import { api, type MeDTO } from './api'
 import { MeContext, meValue } from './me'
@@ -51,14 +52,17 @@ function AppShell({ checkEnrollment, dismissReminder }: { checkEnrollment: boole
       .then(setMe)
       .catch(() => setMe(null))
   }, [authed])
+  const profileOpen = !!useMatch('/profile')
+  const readEnrollment = authed && !getConfig()?.devMode && me?.type === 'oidc' && (profileOpen || checkEnrollment)
+  const enrollment = useFactorEnrollment(readEnrollment ? me.subject : undefined, profileOpen)
   const value = useMemo(() => meValue(me), [me])
   return (
     <RequireAuth>
       <MeContext.Provider value={value}>
         <AppLayout>
-          <Outlet />
+          <Outlet context={enrollment} />
           {checkEnrollment && me?.type === 'oidc' && (
-            <MfaEnrollmentReminder onDismiss={dismissReminder} />
+            <MfaEnrollmentReminder status={enrollment.status} onDismiss={dismissReminder} />
           )}
         </AppLayout>
       </MeContext.Provider>
