@@ -101,6 +101,8 @@ type BeginServerParams struct {
 	Scopes []string
 	// ReturnTo is where the browser goes once the callback has run.
 	ReturnTo string
+	// Reauthorize retains an explicit scope override for the same issuer and resource.
+	Reauthorize bool
 }
 
 // StateInfo is what a pending consent round trip is for.
@@ -132,7 +134,18 @@ func (s *OAuthFlowService) BeginServer(ctx context.Context, p BeginServerParams)
 	if err != nil {
 		return nil, err
 	}
-	scopes := p.Scopes
+	previous, err := s.resolver.GetOAuth(ctx, p.Provider, caller.UserID)
+	if err != nil {
+		return nil, err
+	}
+	override := p.Scopes
+	if p.Reauthorize && override == nil && previous != nil && previous.MCP != nil {
+		m := previous.MCP
+		if m.ServerURL == p.ServerURL && m.Issuer == d.AuthorizationServer && m.Resource == d.Resource {
+			override = m.ScopeOverride
+		}
+	}
+	scopes := override
 	if len(scopes) == 0 {
 		scopes = d.ChallengeScopes
 	}
@@ -144,15 +157,11 @@ func (s *OAuthFlowService) BeginServer(ctx context.Context, p BeginServerParams)
 		return nil, err
 	}
 
-	existing, err := s.resolver.ResolveProviderID(ctx, p.Provider, caller.UserID)
-	if err != nil {
-		return nil, err
-	}
 	if err := s.resolver.UpsertOAuth(ctx, manifests.Manifest{
 		Key: p.Provider, Name: p.Name, AuthorizationEndpoint: d.AuthorizationEndpoint, TokenEndpoint: d.TokenEndpoint,
 		ScopeDelimiter: " ", DefaultScopes: scopes,
 		MCP: &manifests.MCPProvider{
-			ServerURL: p.ServerURL, Issuer: d.AuthorizationServer, Resource: d.Resource,
+			ServerURL: p.ServerURL, Issuer: d.AuthorizationServer, Resource: d.Resource, ScopeOverride: override,
 			RegistrationKind: reg.Kind, RegistrationEndpoint: d.RegistrationEndpoint, RedirectURI: s.server.RedirectURI,
 		},
 	}); err != nil {
@@ -192,7 +201,7 @@ func (s *OAuthFlowService) BeginServer(ctx context.Context, p BeginServerParams)
 	}
 
 	event := audit.EventCredentialCreated
-	if existing != uuid.Nil {
+	if previous != nil {
 		event = audit.EventCredentialChanged
 	}
 	s.audit.Emit(ctx, audit.EmitParams{Type: event, Outcome: audit.OutcomeSuccess,
@@ -373,7 +382,9 @@ func (s *OAuthTokenService) refreshServer(ctx context.Context, manifest *manifes
 		return nil, err
 	}
 	scopes := decodeScopes(token.ScopesJSON)
-	ts, err := s.server.Refresh(ctx, manifest.TokenEndpoint, reg, refreshTok, manifest.MCP.Resource, scopes)
+	// Omit the optional scope parameter to renew the existing grant (RFC 6749 §6).
+	// Scopes the issuer added to a token need not be requestable by the client.
+	ts, err := s.server.Refresh(ctx, manifest.TokenEndpoint, reg, refreshTok, manifest.MCP.Resource, nil)
 	if err != nil {
 		var te *oauthclient.TokenError
 		if !errors.As(err, &te) || te.Status >= 500 {

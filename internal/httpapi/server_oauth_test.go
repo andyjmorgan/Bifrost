@@ -47,6 +47,7 @@ type oauthUpstream struct {
 	unavailable  bool   // the token endpoint answers 503
 	registered   int
 	lastResource string
+	extraGrant   string // scopes the issuer adds to its tokens
 }
 
 func (u *oauthUpstream) mcpURL() string { return u.srv.URL + "/mcp" }
@@ -145,6 +146,10 @@ func newOAuthUpstream(t *testing.T, dcr bool) *oauthUpstream {
 			}
 		case "refresh_token":
 			u.refreshes++
+			if _, ok := r.Form["scope"]; ok {
+				refuse("invalid_scope")
+				return
+			}
 			if u.refuse != "" {
 				refuse(u.refuse)
 				return
@@ -158,7 +163,7 @@ func newOAuthUpstream(t *testing.T, dcr bool) *oauthUpstream {
 			return
 		}
 		u.access, u.refresh = u.mint("access"), u.mint("refresh")
-		js(w, map[string]any{"access_token": u.access, "refresh_token": u.refresh, "token_type": "Bearer", "expires_in": u.expiresIn, "scope": "mcp:tools"})
+		js(w, map[string]any{"access_token": u.access, "refresh_token": u.refresh, "token_type": "Bearer", "expires_in": u.expiresIn, "scope": strings.TrimSpace("mcp:tools " + u.extraGrant)})
 	})
 	return u
 }
@@ -506,6 +511,45 @@ func TestARefusedRefreshBreaksTheCredential(t *testing.T) {
 	}
 	if !r.ping(s.ID).OK {
 		t.Fatal("the re-authorized server does not answer")
+	}
+}
+
+// A token may carry issuer defaults unrelated to this MCP server. Reconnecting
+// requests discovery's scopes, or the user's override for this resource.
+func TestReconnectUsesRequestedScopes(t *testing.T) {
+	r := newOAuthRig(t, false)
+	r.up.set(func() { r.up.extraGrant = "profile unrelated-audience" })
+	s := r.connect()
+	if len(s.Credential.OAuthScopes) != 3 {
+		t.Fatalf("expected issuer-added scopes in the grant, got %v", s.Credential.OAuthScopes)
+	}
+	r.expire()
+	if p := r.ping(s.ID); !p.OK {
+		t.Fatalf("renew existing grant: %s", p.Error)
+	}
+	for _, step := range []struct {
+		input map[string]any
+		want  string
+	}{
+		{map[string]any{}, "mcp:tools"},
+		{map[string]any{"scopes": []string{"custom:read"}}, "custom:read"},
+		{map[string]any{}, "custom:read"},
+		{map[string]any{"scopes": []string{}}, "mcp:tools"},
+	} {
+		status, body := r.do(http.MethodPost, "/servers/"+s.ID+"/oauth/start", alice, "", step.input)
+		var out struct {
+			AuthorizeURL string `json:"authorizeUrl"`
+		}
+		if err := json.Unmarshal([]byte(body), &out); err != nil || status != http.StatusOK {
+			t.Fatalf("restart: %d %v", status, err)
+		}
+		next, err := url.Parse(out.AuthorizeURL)
+		if err != nil || next.Query().Get("scope") != step.want {
+			t.Fatalf("restart requested the wrong scopes, want %q", step.want)
+		}
+		if to := r.callback(r.up.consent(out.AuthorizeURL)); !strings.Contains(to, "oauth=ok") {
+			t.Fatal("restart did not complete")
+		}
 	}
 }
 

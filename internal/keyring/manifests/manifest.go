@@ -54,6 +54,8 @@ type Manifest struct {
 // MCPProvider is what discovery and registration found for one MCP server: enough to authorize,
 // exchange and refresh the way the MCP authorization spec asks, with no further discovery.
 type MCPProvider struct {
+	// ScopeOverride records only scopes explicitly chosen by the operator.
+	ScopeOverride []string `json:"scopeOverride,omitempty"`
 	// ServerURL is the MCP server the provider was discovered from.
 	ServerURL string `json:"serverUrl"`
 	// Issuer is the authorization server the protected resource metadata named.

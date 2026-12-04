@@ -164,6 +164,8 @@ type ServerOAuth struct {
 	Scopes []string
 	// ReturnTo is where the browser goes once consent has finished.
 	ReturnTo string
+	// Reauthorize retains an explicit scope override for the same issuer and resource.
+	Reauthorize bool
 }
 
 // ServerConnection is a server's whole OAuth connection in the clear: what
