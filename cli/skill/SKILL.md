@@ -65,7 +65,7 @@ or environments where OAuth is not practical.
   bifrost auth login --api-key  # prompts for the key (no echo), validates it against /api/v1/me
   ```
 
-Resolution order when no `--api-key` flag is given: `VAULT_API_KEY` → OS keyring → 0600 file.
+Resolution order when no `--api-key` flag is given: `VAULT_API_KEY` → OS keyring → 0600 file. On Linux the OS keyring is never used; the 0600 file is the only store.
 
 **Getting an access key:** mint one in the web UI (Access keys → create, scope `vault:readwrite`),
 or with an existing key: `bifrost keys create <name> --scope vault:readwrite`. The secret

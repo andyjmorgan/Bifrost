@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/andyjmorgan/Bifrost/cli/internal/credstore"
 	"github.com/andyjmorgan/Bifrost/cli/internal/selfupdate"
 )
 
@@ -25,6 +26,8 @@ func TestMain(m *testing.M) {
 		main()
 		return
 	}
+	// The keyring paths are exercised against the in-memory mock, on Linux too.
+	credstore.SetKeyringEnabled(true)
 	os.Exit(m.Run())
 }
 
