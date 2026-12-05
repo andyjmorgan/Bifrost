@@ -150,7 +150,8 @@ func main() {
 	api := httpapi.New(httpapi.Deps{
 		Store: st, Keys: keys, Authn: authn, Conn: conn, OAuth: oauth, Keyring: kr.Source(), Gateway: gw, Recorder: rec, Cache: cw, ToolsTTL: cfg.ToolsCacheTTL, Log: log,
 		PublicBase: cfg.PublicBaseURL, SelfBase: selfBase, WebRoot: cfg.WebRoot,
-		Config: httpapi.ConfigDTO{OIDCRequiredACR: cfg.OIDCRequiredACR, DevMode: cfg.DevMode(), OIDCIssuer: cfg.OIDCIssuer, OIDCClientID: cfg.OIDCWebClientID,
+		AccountStatusURL: cfg.AccountStatusURL,
+		Config: httpapi.ConfigDTO{AccountSecurityURL: cfg.AccountSecurityURL, OIDCRequiredACR: cfg.OIDCRequiredACR, DevMode: cfg.DevMode(), OIDCIssuer: cfg.OIDCIssuer, OIDCClientID: cfg.OIDCWebClientID,
 			OIDCPasskeyScope: cfg.OIDCPasskeyScope, PublicBaseURL: cfg.PublicBaseURL, Version: cfg.Version, MCPScope: cfg.OIDCScope, AllScopes: auth.AllScopes},
 	})
 

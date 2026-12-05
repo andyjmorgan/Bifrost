@@ -24,21 +24,22 @@ import (
 
 // API holds the dependencies of every handler.
 type API struct {
-	store      *store.Postgres
-	keys       *auth.Keys
-	authn      *auth.Authenticator
-	conn       *upstream.Connector
-	cache      *cache.Writer
-	toolsTTL   time.Duration
-	oauth      *oauthclient.Client // the client metadata document only
-	keyring    keyringref.Holder   // nil when the keyring is off
-	gw         *gateway.Gateway
-	rec        *audit.Recorder
-	log        *slog.Logger
-	publicBase string
-	selfBase   string // loopback base the e2e handler calls
-	webRoot    string
-	cfgDTO     ConfigDTO
+	store            *store.Postgres
+	keys             *auth.Keys
+	authn            *auth.Authenticator
+	conn             *upstream.Connector
+	cache            *cache.Writer
+	toolsTTL         time.Duration
+	oauth            *oauthclient.Client // the client metadata document only
+	keyring          keyringref.Holder   // nil when the keyring is off
+	gw               *gateway.Gateway
+	rec              *audit.Recorder
+	log              *slog.Logger
+	publicBase       string
+	selfBase         string // loopback base the e2e handler calls
+	webRoot          string
+	accountStatusURL string
+	cfgDTO           ConfigDTO
 }
 
 // Deps wires an API.
@@ -57,20 +58,21 @@ type Deps struct {
 	// the credentials servers own themselves. Nil when the keyring is off:
 	// a server can then be given no credential at all, because the gateway
 	// has no store of its own for one.
-	Keyring    keyringref.Holder
-	Gateway    *gateway.Gateway
-	Recorder   *audit.Recorder
-	Log        *slog.Logger
-	PublicBase string
-	SelfBase   string
-	WebRoot    string
-	Config     ConfigDTO
+	Keyring          keyringref.Holder
+	Gateway          *gateway.Gateway
+	Recorder         *audit.Recorder
+	Log              *slog.Logger
+	PublicBase       string
+	SelfBase         string
+	WebRoot          string
+	AccountStatusURL string
+	Config           ConfigDTO
 }
 
 // New builds the API.
 func New(d Deps) *API {
 	return &API{store: d.Store, keys: d.Keys, authn: d.Authn, conn: d.Conn, cache: d.Cache, toolsTTL: d.ToolsTTL, oauth: d.OAuth, keyring: d.Keyring, gw: d.Gateway, rec: d.Recorder,
-		log: d.Log, publicBase: d.PublicBase, selfBase: d.SelfBase, webRoot: d.WebRoot, cfgDTO: d.Config}
+		log: d.Log, publicBase: d.PublicBase, selfBase: d.SelfBase, webRoot: d.WebRoot, cfgDTO: d.Config, accountStatusURL: d.AccountStatusURL}
 }
 
 // Router assembles every route: MCP front door, REST API, OAuth callback,
@@ -106,6 +108,10 @@ func (a *API) Router() http.Handler {
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Get("/config", a.config)
 		r.With(a.authn.RequireAPI("")).Get("/me", a.me)
+
+		if a.accountStatusURL != "" {
+			r.With(a.authn.RequireAPI("")).Get("/me/mfa", a.mfaStatus)
+		}
 
 		// Everyone who signs in runs the gateway: servers, their rules and
 		// grants, every key and the whole audit trail. What a person reaches

@@ -15,7 +15,11 @@ interface FactorGroup {
   credentials: RegisteredFactor[]
 }
 
-type EnrollmentStatus = 'loading' | 'unavailable' | FactorGroup[]
+interface Counts { authenticatorApps: number; passkeys: number }
+type EnrollmentStatus = 'loading' | 'unavailable' | FactorGroup[] | Counts
+export function isSharedCount(status: EnrollmentStatus): status is Counts {
+  return typeof status === 'object' && !Array.isArray(status)
+}
 export interface FactorEnrollment {
   status: EnrollmentStatus
   retry: () => void
@@ -27,10 +31,19 @@ interface AccountCredentialGroup {
   userCredentialMetadatas?: { credential?: { id?: string; userLabel?: string; createdDate?: number } }[]
 }
 
-async function readFactors(signal: AbortSignal): Promise<FactorGroup[]> {
+async function readFactors(signal: AbortSignal): Promise<FactorGroup[] | Counts> {
   const issuer = getConfig()?.oidcIssuer
   const token = await getAccessToken()
   if (!issuer || !token) throw new Error('Sign-in methods unavailable')
+  if (getConfig()?.accountSecurityUrl) {
+    const response = await fetch('/api/v1/me/mfa', {
+      headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', redirect: 'error', signal,
+    })
+    if (!response.ok) throw new Error('Sign-in methods unavailable')
+    const counts: Counts = await response.json()
+    if (![counts.authenticatorApps, counts.passkeys].every(n => Number.isSafeInteger(n) && n >= 0)) throw new Error('Invalid factor counts')
+    return counts
+  }
   const response = await fetch(issuer.replace(/\/$/, '') + '/account/credentials', {
     headers: { Accept: 'application/json', Authorization: 'Bearer ' + token },
     credentials: 'omit',

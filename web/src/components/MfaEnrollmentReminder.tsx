@@ -1,13 +1,13 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getConfig } from '../auth'
-import type { FactorEnrollment } from '../factorEnrollment'
+import { isSharedCount, type FactorEnrollment } from '../factorEnrollment'
 import { Button } from '../ui/components/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/components/dialog'
 
 export function MfaEnrollmentReminder({ status, onDismiss }: Pick<FactorEnrollment, 'status'> & { onDismiss: () => void }) {
   const navigate = useNavigate()
-  const open = Array.isArray(status) && status.every(group => !group.credentials.length) &&
+  const open = isSharedCount(status) ? status.authenticatorApps + status.passkeys === 0 : Array.isArray(status) && status.every(group => !group.credentials.length) &&
     status.some(group => group.createAction && (group.type !== 'webauthn-passwordless' || getConfig()?.oidcPasskeyScope))
   useEffect(() => {
     if (status !== 'loading' && !open) onDismiss()

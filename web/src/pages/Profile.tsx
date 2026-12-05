@@ -5,7 +5,7 @@ import { DefinitionList, Definition } from '../components/DefinitionList'
 import { Badge } from '../ui/components/badge'
 import { Button } from '../ui/components/button'
 import { enrollFactor, getConfig, type EnrollmentAction } from '../auth'
-import type { FactorEnrollment } from '../factorEnrollment'
+import { isSharedCount, type FactorEnrollment } from '../factorEnrollment'
 import { cn, initials } from '../lib'
 import { useMe } from '../me'
 import { keyringEnabled } from '../keyring'
@@ -52,6 +52,29 @@ const securityKey = {
   description: 'Use a key as a second factor after provider sign-in.',
   button: 'Add second-factor security key',
   icon: KeyRound,
+}
+
+function SharedSecurity({ href }: { href: string }) {
+  const { status, retry } = useOutletContext<FactorEnrollment>()
+  const counts = isSharedCount(status) ? status : undefined
+  const empty = counts && counts.authenticatorApps + counts.passkeys === 0
+  return (
+    <section aria-labelledby="security-title" className="space-y-3">
+      <h2 id="security-title" className="text-[22px] font-semibold tracking-tight sm:text-2xl">Two-factor authentication</h2>
+      <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4">
+        <ShieldCheck aria-hidden="true" className="size-6 shrink-0 text-accent-strong" />
+        <div className="flex-1 text-sm" aria-live="polite">
+          {counts && (empty ? 'No second factor set up' : <>
+            <p className="font-semibold">Enabled</p>
+            <p className="text-muted-foreground">{counts.authenticatorApps} authenticator {counts.authenticatorApps === 1 ? 'app' : 'apps'} · {counts.passkeys} {counts.passkeys === 1 ? 'passkey' : 'passkeys'}</p>
+          </>)}
+          {status === 'loading' && 'Checking registered methods…'}
+          {status === 'unavailable' && <>Couldn’t load your methods. <Button variant="link" size="sm" onClick={retry}>Retry</Button></>}
+        </div>
+        <Button asChild size="sm" variant="outline"><a href={href}>{empty ? 'Add' : 'Manage'} <ArrowUpRight aria-hidden="true" /></a></Button>
+      </div>
+    </section>
+  )
 }
 
 function ProfileSecurity({ issuer, directPasskeys }: { issuer: string; directPasskeys: boolean }) {
@@ -200,7 +223,9 @@ export function ProfilePage() {
         )}
       </header>
 
-      {cfg?.oidcIssuer && !cfg.devMode && me?.type === 'oidc' && <ProfileSecurity issuer={cfg.oidcIssuer} directPasskeys={!!cfg.oidcPasskeyScope} />}
+      {cfg?.oidcIssuer && !cfg.devMode && me?.type === 'oidc' && (cfg.accountSecurityUrl
+        ? <SharedSecurity href={cfg.accountSecurityUrl} />
+        : <ProfileSecurity issuer={cfg.oidcIssuer} directPasskeys={!!cfg.oidcPasskeyScope} />)}
 
       <details open={cfg?.devMode || undefined} className="group/details border-t border-border">
         <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-sm py-4 text-sm font-medium hover:text-accent-strong [&::-webkit-details-marker]:hidden">
