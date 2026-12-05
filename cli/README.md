@@ -58,7 +58,7 @@ bifrost auth login --oauth     # OAuth device login, no selector
 bifrost auth login --api-key   # read a dwv_... key from the prompt or stdin
 ```
 
-The CLI validates the credential before saving it. The secret goes in the OS keyring when one is available, otherwise in a `0600` file. Non-secret details go in `hosts.json`. See [Where things are stored](#where-things-are-stored).
+The CLI validates the credential before saving it. The secret goes in the OS keyring on macOS and Windows, and in a `0600` file on Linux or when the keyring is unavailable. Non-secret details go in `hosts.json`. See [Where things are stored](#where-things-are-stored).
 
 - Already logged in to a server? Pass `--force` to replace the stored credential.
 - `VAULT_API_KEY`, when set, takes precedence over any stored login. `auth login` validates it and never stores it.
@@ -224,11 +224,15 @@ Nothing needs doing to keep working, and nobody has to log in again.
 | Non-secret host records | `~/.config/dwvault/hosts.json` | `~/.config/bifrost/hosts.json` |
 | Update-check cache | `~/.config/dwvault/update.json` | `~/.config/bifrost/update.json` |
 
-`~/.config` is `$XDG_CONFIG_HOME` when that is set, and the platform's equivalent on macOS. The keyring is the macOS Keychain or the Linux Secret Service.
+`~/.config` is `$XDG_CONFIG_HOME` when that is set, and the platform's equivalent on macOS. The keyring is the macOS Keychain or the Windows Credential Manager.
+
+On Linux the CLI does not use the Secret Service at all: the `0600` file is the only store. A locked Secret Service answers every request with an unlock prompt, which a headless session can never answer, and that left the CLI hanging. A Linux login that an older release saved in the Secret Service is not read any more; run `bifrost auth login` once to save it in the file.
+
+On macOS and Windows a keyring call that does not answer is abandoned after 5 seconds (60 seconds at a terminal, where you may be answering the keyring's own dialog) and the CLI uses the file instead. `BIFROST_KEYRING_TIMEOUT` overrides the limit with a Go duration such as `20s`.
 
 ### How the carry-over works
 
-- Lookup order is `VAULT_API_KEY`, then `bifrost`'s keyring entry, then `bifrost`'s file, then `dwvault`'s keyring entry, then `dwvault`'s file.
+- Lookup order is `VAULT_API_KEY`, then `bifrost`'s keyring entry, then `bifrost`'s file, then `dwvault`'s keyring entry, then `dwvault`'s file. On Linux the keyring steps are skipped.
 - A login is stored per base URL. `bifrost` looks under the address it is using. For its default address it also looks under `https://vault.donkeywork.dev`, because the two are the same server. A login for the Vault host is never offered to any other address.
 - The copy is exact. The `dwvault` entries are only read: `bifrost` never writes or deletes them, including on `bifrost auth logout`.
 - `bifrost auth logout` removes `bifrost`'s copy and records that you logged out, so the `dwvault` login is not picked up again. `bifrost auth login` clears that.

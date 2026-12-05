@@ -2,8 +2,10 @@
 //
 // Resolution precedence (highest first):
 //  1. VAULT_API_KEY environment variable — ephemeral, NEVER persisted.
-//  2. OS keyring — macOS Keychain, Linux Secret Service, Windows Credential Manager.
-//  3. A 0600 fallback credentials file (used only when no keyring is available).
+//  2. OS keyring — macOS Keychain, Windows Credential Manager. Never on Linux: a locked
+//     Secret Service waits on an unlock prompt a headless session cannot answer.
+//  3. A 0600 credentials file — the only store on Linux, the fallback elsewhere when the
+//     keyring is unavailable or does not answer in time.
 //  4. The predecessor CLI's keyring entry, then its 0600 file — read-only. A login
 //     found there is copied into this CLI's own store (2 or 3) and used from there on;
 //     the predecessor's entry is never written or deleted.
@@ -93,7 +95,6 @@ func StorageHost(host string) (string, error) {
 	if host != identity.BifrostAddr || id.Name != "bifrost" {
 		return host, nil
 	}
-	repairSessionBus()
 	cfg, err := config.Load()
 	if err != nil {
 		return "", err
@@ -125,7 +126,6 @@ func ResolveCredential(host string) (*Credential, Source, error) {
 		return nil, "", err
 	}
 	id := identity.Current()
-	repairSessionBus()
 	own, err := lookup(id.KeyringService, id.ConfigDir, host)
 	if err != nil {
 		return nil, "", err
@@ -155,7 +155,7 @@ type stored struct {
 // lookup reads host's credential blob from the named keyring service, then from the 0600
 // file in the named config dir. It never writes.
 func lookup(service, dir, host string) (stored, error) {
-	v, kerr := keyring.Get(service, host)
+	v, kerr := keyringGet(service, host)
 	if kerr == nil && v != "" {
 		return stored{raw: v, src: SourceKeyring}, nil
 	}
@@ -259,8 +259,14 @@ func StoreCredential(host string, c *Credential) (config.StoreKind, error) {
 
 func storeRaw(host, key string) (config.StoreKind, error) {
 	id := identity.Current()
-	repairSessionBus()
-	kerr := keyring.Set(id.KeyringService, host, key)
+	if !keyringEnabled {
+		// No keyring on this platform: the file is the store, not a fallback.
+		if err := fileSet(host, key); err != nil {
+			return "", fmt.Errorf("store credential in the 0600 file: %w", err)
+		}
+		return config.StoreFile, nil
+	}
+	kerr := keyringSet(id.KeyringService, host, key)
 	if kerr == nil {
 		_ = fileDelete(host) // drop any stale file copy once the keyring holds it
 		return config.StoreKeyring, nil
@@ -293,8 +299,7 @@ func parseCredential(raw string) (*Credential, error) {
 // Delete removes any stored credential for host from both of this CLI's stores. A
 // predecessor's entry is left alone.
 func Delete(host string) error {
-	repairSessionBus()
-	_ = keyring.Delete(identity.Current().KeyringService, host)
+	_ = keyringDelete(identity.Current().KeyringService, host)
 	return fileDelete(host)
 }
 
