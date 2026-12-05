@@ -257,6 +257,29 @@ func (r Request) server(slug string) *Server {
 	return nil
 }
 
+// clientElicitation is the ways this request's client takes a question, as
+// it declared them: a form, a link to open, or both. It is what a server is
+// told. Declaring neither means a form, as the protocol has it.
+func (r Request) clientElicitation() map[string]any {
+	out := map[string]any{}
+	caps, _ := r.Client["capabilities"].(map[string]any)
+	if modes, ok := caps["elicitation"].(map[string]any); ok {
+		for _, mode := range []string{"form", "url"} {
+			if v, ok := modes[mode]; ok && v != nil {
+				out[mode] = map[string]any{}
+			}
+		}
+	}
+	return out
+}
+
+// clientTakesLinks reports whether this request's client said it can send
+// the user to a link (elicitation in url mode).
+func (r Request) clientTakesLinks() bool {
+	_, ok := r.clientElicitation()["url"]
+	return ok && r.clientCan("elicitation")
+}
+
 func (r Request) clientCan(capability string) bool {
 	if capability == "elicitation" && r.Flags[FlagCLI] {
 		// A request from the command line client did not come in through
