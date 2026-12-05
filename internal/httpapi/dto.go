@@ -314,15 +314,16 @@ type UserDTO struct {
 
 // ConfigDTO is what the SPA needs before login.
 type ConfigDTO struct {
-	DevMode          bool     `json:"devMode"`
-	OIDCPasskeyScope string   `json:"oidcPasskeyScope,omitempty"`
-	OIDCRequiredACR  string   `json:"oidcRequiredAcr,omitempty"`
-	OIDCIssuer       string   `json:"oidcIssuer,omitempty"`
-	OIDCClientID     string   `json:"oidcClientId,omitempty"`
-	PublicBaseURL    string   `json:"publicBaseUrl"`
-	Version          string   `json:"version"`
-	MCPScope         string   `json:"mcpScope"`
-	AllScopes        []string `json:"apiKeyScopes"`
+	AccountSecurityURL string   `json:"accountSecurityUrl,omitempty"`
+	DevMode            bool     `json:"devMode"`
+	OIDCPasskeyScope   string   `json:"oidcPasskeyScope,omitempty"`
+	OIDCRequiredACR    string   `json:"oidcRequiredAcr,omitempty"`
+	OIDCIssuer         string   `json:"oidcIssuer,omitempty"`
+	OIDCClientID       string   `json:"oidcClientId,omitempty"`
+	PublicBaseURL      string   `json:"publicBaseUrl"`
+	Version            string   `json:"version"`
+	MCPScope           string   `json:"mcpScope"`
+	AllScopes          []string `json:"apiKeyScopes"`
 }
 
 // serverDTO is a server as the API returns it. held is what the keyring

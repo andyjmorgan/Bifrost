@@ -21,12 +21,14 @@ type Config struct {
 
 	// Front-door OIDC (Keycloak). Empty issuer puts the server in dev mode
 	// where every request is attributed to DevOwner.
-	OIDCIssuer       string
-	OIDCWebClientID  string // SPA client id, accepted as audience for API calls
-	OIDCPasskeyScope string // optional browser scope selecting passkey sign-in
-	OIDCRequiredACR  string // exact signed authentication level required of OIDC callers
-	OIDCRequiredRole string // realm or client role the caller must hold
-	OIDCScope        string // scope advertised for MCP clients, e.g. mcp:gateway
+	AccountSecurityURL string
+	AccountStatusURL   string
+	OIDCIssuer         string
+	OIDCWebClientID    string // SPA client id, accepted as audience for API calls
+	OIDCPasskeyScope   string // optional browser scope selecting passkey sign-in
+	OIDCRequiredACR    string // exact signed authentication level required of OIDC callers
+	OIDCRequiredRole   string // realm or client role the caller must hold
+	OIDCScope          string // scope advertised for MCP clients, e.g. mcp:gateway
 	// OIDCAudiences are further aud values a token may carry to be accepted
 	// (MCPGW_OIDC_AUDIENCES, comma separated), besides the web client id and
 	// {public base}/mcp: for example a token another service obtained by
@@ -72,19 +74,24 @@ type Config struct {
 // FromEnv builds a Config from MCPGW_* variables, failing on anything unusable.
 func FromEnv() (Config, error) {
 	c := Config{
-		ListenAddr:        getenv("MCPGW_LISTEN_ADDR", ":8080"),
-		DSN:               os.Getenv("MCPGW_DSN"),
-		PublicBaseURL:     strings.TrimRight(getenv("MCPGW_PUBLIC_BASE_URL", "http://localhost:8080"), "/"),
-		WebRoot:           os.Getenv("MCPGW_WEBROOT"),
-		OIDCIssuer:        os.Getenv("MCPGW_OIDC_ISSUER"),
-		OIDCWebClientID:   getenv("MCPGW_OIDC_WEB_CLIENT_ID", "mcp-gateway-web"),
-		OIDCPasskeyScope:  os.Getenv("MCPGW_OIDC_PASSKEY_SCOPE"),
-		OIDCRequiredACR:   os.Getenv("MCPGW_OIDC_REQUIRED_ACR"),
-		OIDCRequiredRole:  getenv("MCPGW_OIDC_REQUIRED_ROLE", "mcp-gateway-operator"),
-		OIDCScope:         getenv("MCPGW_OIDC_SCOPE", "mcp:gateway"),
-		DevOwner:          getenv("MCPGW_DEV_OWNER", "dev"),
-		ConnectListenAddr: getenv("MCPGW_CONNECT_LISTEN_ADDR", ":50051"),
-		Version:           getenv("MCPGW_VERSION", "dev"),
+		ListenAddr:         getenv("MCPGW_LISTEN_ADDR", ":8080"),
+		DSN:                os.Getenv("MCPGW_DSN"),
+		PublicBaseURL:      strings.TrimRight(getenv("MCPGW_PUBLIC_BASE_URL", "http://localhost:8080"), "/"),
+		WebRoot:            os.Getenv("MCPGW_WEBROOT"),
+		AccountSecurityURL: os.Getenv("MCPGW_ACCOUNT_SECURITY_URL"),
+		AccountStatusURL:   os.Getenv("MCPGW_ACCOUNT_STATUS_URL"),
+		OIDCIssuer:         os.Getenv("MCPGW_OIDC_ISSUER"),
+		OIDCWebClientID:    getenv("MCPGW_OIDC_WEB_CLIENT_ID", "mcp-gateway-web"),
+		OIDCPasskeyScope:   os.Getenv("MCPGW_OIDC_PASSKEY_SCOPE"),
+		OIDCRequiredACR:    os.Getenv("MCPGW_OIDC_REQUIRED_ACR"),
+		OIDCRequiredRole:   getenv("MCPGW_OIDC_REQUIRED_ROLE", "mcp-gateway-operator"),
+		OIDCScope:          getenv("MCPGW_OIDC_SCOPE", "mcp:gateway"),
+		DevOwner:           getenv("MCPGW_DEV_OWNER", "dev"),
+		ConnectListenAddr:  getenv("MCPGW_CONNECT_LISTEN_ADDR", ":50051"),
+		Version:            getenv("MCPGW_VERSION", "dev"),
+	}
+	if (c.AccountSecurityURL == "") != (c.AccountStatusURL == "") {
+		return c, fmt.Errorf("MCPGW_ACCOUNT_SECURITY_URL and MCPGW_ACCOUNT_STATUS_URL must be configured together")
 	}
 	if acr := c.OIDCRequiredACR; acr != "" {
 		if c.DevMode() {
