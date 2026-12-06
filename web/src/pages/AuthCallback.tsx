@@ -15,8 +15,9 @@ export function AuthCallbackPage({ onSignInComplete }: { onSignInComplete: (chec
     // The code and PKCE verifier are single-use, including across Strict Mode's effect replay.
     exchange.current ??= completeLogin()
     exchange.current
-      .then(({ to, notice }) => {
-        if (cancelled) return
+      .then((result) => {
+        if (cancelled || !result) return
+        const { to, notice } = result
         // Credential changes return a notice, including when the user cancels.
         onSignInComplete(!notice)
         navigate(to, { replace: true, state: notice ? { enrollmentNotice: notice } : null })
