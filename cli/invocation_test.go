@@ -118,7 +118,7 @@ func TestInvocationName_BifrostHelp(t *testing.T) {
 		want string
 	}{
 		{"default", nil, `(default "https://bifrost.andrewmorgan.ai/keyring")`},
-		{"VAULT_ADDR", map[string]string{"VAULT_ADDR": "https://vault.donkeywork.dev"}, `(default "https://vault.donkeywork.dev")`},
+		{"VAULT_ADDR", map[string]string{"VAULT_ADDR": "https://v.example"}, `(default "https://v.example")`},
 		{"BIFROST_ADDR first", map[string]string{"BIFROST_ADDR": "https://b.example/keyring", "VAULT_ADDR": "https://v.example"},
 			`(default "https://b.example/keyring")`},
 	} {
@@ -140,8 +140,8 @@ func TestInvocationName_BifrostHelp(t *testing.T) {
 	}
 }
 
-// Started as dwvault it is the old CLI: the old default address, VAULT_ADDR only, and help
-// that says dwvault and never bifrost.
+// Started as dwvault it is the old CLI: VAULT_ADDR only, and help that says dwvault and
+// never bifrost, apart from the default address, which is now the keyring on the Bifrost host.
 func TestInvocationName_DwvaultHelp(t *testing.T) {
 	bin := installAs(t, "dwvault", false)
 	for _, tc := range []struct {
@@ -149,9 +149,9 @@ func TestInvocationName_DwvaultHelp(t *testing.T) {
 		env  map[string]string
 		want string
 	}{
-		{"default", nil, `(default "https://vault.donkeywork.dev")`},
+		{"default", nil, `(default "https://bifrost.andrewmorgan.ai/keyring")`},
 		{"VAULT_ADDR", map[string]string{"VAULT_ADDR": "https://v.example"}, `(default "https://v.example")`},
-		{"BIFROST_ADDR ignored", map[string]string{"BIFROST_ADDR": "https://b.example/keyring"}, `(default "https://vault.donkeywork.dev")`},
+		{"BIFROST_ADDR ignored", map[string]string{"BIFROST_ADDR": "https://b.example/keyring"}, `(default "https://bifrost.andrewmorgan.ai/keyring")`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			stdout, stderr, exit := execCLI(t, bin, tc.env, "--help")
@@ -164,14 +164,14 @@ func TestInvocationName_DwvaultHelp(t *testing.T) {
 			if !strings.Contains(stderr, "DonkeyWork Vault credential CLI") || !strings.Contains(stderr, "dwvault [command]") {
 				t.Fatalf("help is not dwvault's:\n%s", stderr)
 			}
-			if strings.Contains(strings.ToLower(stderr), "bifrost") {
+			if strings.Contains(strings.ToLower(strings.ReplaceAll(stderr, "https://bifrost.andrewmorgan.ai/keyring", "")), "bifrost") {
 				t.Fatalf("dwvault help mentions bifrost:\n%s", stderr)
 			}
 		})
 	}
 	for _, sub := range [][]string{{"credentials", "--help"}, {"auth", "login", "--help"}, {"skill", "--help"}, {"keys", "--help"}, {"oauth", "--help"}} {
 		_, stderr, exit := execCLI(t, bin, nil, sub...)
-		if exit != 0 || strings.Contains(strings.ToLower(stderr), "bifrost") || !strings.Contains(stderr, "dwvault") {
+		if exit != 0 || strings.Contains(strings.ToLower(strings.ReplaceAll(stderr, "https://bifrost.andrewmorgan.ai/keyring", "")), "bifrost") || !strings.Contains(stderr, "dwvault") {
 			t.Fatalf("dwvault %v: exit=%d\n%s", sub, exit, stderr)
 		}
 	}
@@ -185,6 +185,7 @@ func TestInvocationName_Requests(t *testing.T) {
 		{"bifrost", "/keyring", "BIFROST_ADDR", "/keyring/api/v1/api-keys"},
 		{"bifrost", "", "VAULT_ADDR", "/api/v1/api-keys"},
 		{"dwvault", "", "VAULT_ADDR", "/api/v1/api-keys"},
+		{"dwvault", "/keyring", "VAULT_ADDR", "/keyring/api/v1/api-keys"},
 	} {
 		t.Run(tc.name+" via "+tc.addrVar, func(t *testing.T) {
 			srv, paths := keyringServer(t, tc.prefix)

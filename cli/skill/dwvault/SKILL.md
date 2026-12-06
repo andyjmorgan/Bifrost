@@ -33,7 +33,7 @@ nothing. Update the binary with `bifrost update`.
 The vault is a plain **HTTPS** service. Point the CLI at your vault host:
 
 ```bash
-export VAULT_ADDR=https://vault.donkeywork.dev   # the CLI's default; self-hosters set their own host
+export VAULT_ADDR=https://bifrost.andrewmorgan.ai/keyring   # the CLI's default; self-hosters set their own host
 ```
 
 Default identity is **OAuth device login**. `dwvault auth login` prints a browser activation URL,

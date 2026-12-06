@@ -116,7 +116,7 @@ func TestAdoptLegacy_KeyringLoginForDefaultAddress(t *testing.T) {
 	home := legacyEnv(t)
 	legacyTree := writeLegacyFiles(t, home,
 		`{"hosts":{"https://vault.donkeywork.dev":{"account":"owner@example.com","store":"file","auth":"oauth"}}}`, "")
-	if err := keyring.Set(legacyService, identity.VaultAddr, legacyOAuthBlob); err != nil {
+	if err := keyring.Set(legacyService, identity.LegacyVaultAddr, legacyOAuthBlob); err != nil {
 		t.Fatal(err)
 	}
 	before := snap(t, legacyTree)
@@ -133,7 +133,7 @@ func TestAdoptLegacy_KeyringLoginForDefaultAddress(t *testing.T) {
 	}
 
 	// The old entries are untouched.
-	if got, err := keyring.Get(legacyService, identity.VaultAddr); err != nil || got != legacyOAuthBlob {
+	if got, err := keyring.Get(legacyService, identity.LegacyVaultAddr); err != nil || got != legacyOAuthBlob {
 		t.Fatalf("dwvault keyring entry changed: err=%v same=%v", err, got == legacyOAuthBlob)
 	}
 	before.assertUnchanged(t, legacyTree)
@@ -152,7 +152,7 @@ func TestAdoptLegacy_KeyringLoginForDefaultAddress(t *testing.T) {
 	}
 
 	// From here on bifrost stands alone: the dwvault entry can go away without effect.
-	if err := keyring.Delete(legacyService, identity.VaultAddr); err != nil {
+	if err := keyring.Delete(legacyService, identity.LegacyVaultAddr); err != nil {
 		t.Fatal(err)
 	}
 	if c, src, err := ResolveCredential(identity.BifrostAddr); err != nil || src != SourceKeyring || c.RefreshToken != "legacy-refresh" {
@@ -221,7 +221,7 @@ func TestAdoptLegacy_SameHost(t *testing.T) {
 // host is never handed to some other server.
 func TestAdoptLegacy_NoAliasForOtherHosts(t *testing.T) {
 	legacyEnv(t)
-	if err := keyring.Set(legacyService, identity.VaultAddr, "dwv_vault_host"); err != nil {
+	if err := keyring.Set(legacyService, identity.LegacyVaultAddr, "dwv_vault_host"); err != nil {
 		t.Fatal(err)
 	}
 	for _, host := range []string{"https://bifrost.example/keyring", "https://bifrost.donkeywork.dev", "http://bifrost.donkeywork.dev/keyring"} {
@@ -234,7 +234,7 @@ func TestAdoptLegacy_NoAliasForOtherHosts(t *testing.T) {
 // bifrost's own login always wins; the dwvault one is not read and nothing is copied.
 func TestAdoptLegacy_OwnLoginWins(t *testing.T) {
 	legacyEnv(t)
-	if err := keyring.Set(legacyService, identity.VaultAddr, "dwv_old"); err != nil {
+	if err := keyring.Set(legacyService, identity.LegacyVaultAddr, "dwv_old"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Store(identity.BifrostAddr, "dwv_new"); err != nil {
@@ -243,7 +243,7 @@ func TestAdoptLegacy_OwnLoginWins(t *testing.T) {
 	if k, _, err := Resolve(identity.BifrostAddr); err != nil || k != "dwv_new" {
 		t.Fatalf("Resolve: k=%q err=%v", k, err)
 	}
-	if got, _ := keyring.Get(legacyService, identity.VaultAddr); got != "dwv_old" {
+	if got, _ := keyring.Get(legacyService, identity.LegacyVaultAddr); got != "dwv_old" {
 		t.Fatalf("dwvault entry changed to %q", got)
 	}
 }
@@ -251,7 +251,7 @@ func TestAdoptLegacy_OwnLoginWins(t *testing.T) {
 // VAULT_API_KEY still beats every store, and an env-only run copies nothing.
 func TestAdoptLegacy_EnvKeySkipsStores(t *testing.T) {
 	legacyEnv(t)
-	if err := keyring.Set(legacyService, identity.VaultAddr, "dwv_old"); err != nil {
+	if err := keyring.Set(legacyService, identity.LegacyVaultAddr, "dwv_old"); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("VAULT_API_KEY", "dwv_env")
@@ -266,7 +266,7 @@ func TestAdoptLegacy_EnvKeySkipsStores(t *testing.T) {
 // A host the user logged out of stays logged out, though the dwvault login is still there.
 func TestAdoptLegacy_LoggedOutHostIsSkipped(t *testing.T) {
 	legacyEnv(t)
-	if err := keyring.Set(legacyService, identity.VaultAddr, "dwv_old"); err != nil {
+	if err := keyring.Set(legacyService, identity.LegacyVaultAddr, "dwv_old"); err != nil {
 		t.Fatal(err)
 	}
 	if err := config.Save(&config.Config{Hosts: map[string]config.Host{identity.BifrostAddr: {LoggedOut: true}}}); err != nil {
@@ -278,7 +278,7 @@ func TestAdoptLegacy_LoggedOutHostIsSkipped(t *testing.T) {
 	if _, err := keyring.Get(service, identity.BifrostAddr); err == nil {
 		t.Fatal("a logged-out host must not be copied")
 	}
-	if got, _ := keyring.Get(legacyService, identity.VaultAddr); got != "dwv_old" {
+	if got, _ := keyring.Get(legacyService, identity.LegacyVaultAddr); got != "dwv_old" {
 		t.Fatalf("dwvault entry changed to %q", got)
 	}
 }
@@ -287,7 +287,7 @@ func TestAdoptLegacy_LoggedOutHostIsSkipped(t *testing.T) {
 func TestDelete_LeavesLegacyAlone(t *testing.T) {
 	home := legacyEnv(t)
 	legacyTree := writeLegacyFiles(t, home, "", `{"https://vault.donkeywork.dev":"dwv_file"}`)
-	if err := keyring.Set(legacyService, identity.VaultAddr, "dwv_keyring"); err != nil {
+	if err := keyring.Set(legacyService, identity.LegacyVaultAddr, "dwv_keyring"); err != nil {
 		t.Fatal(err)
 	}
 	before := snap(t, legacyTree)
@@ -300,7 +300,7 @@ func TestDelete_LeavesLegacyAlone(t *testing.T) {
 	if _, err := keyring.Get(service, identity.BifrostAddr); err == nil {
 		t.Fatal("bifrost entry should be gone")
 	}
-	if got, _ := keyring.Get(legacyService, identity.VaultAddr); got != "dwv_keyring" {
+	if got, _ := keyring.Get(legacyService, identity.LegacyVaultAddr); got != "dwv_keyring" {
 		t.Fatalf("dwvault keyring entry changed to %q", got)
 	}
 	before.assertUnchanged(t, legacyTree)
@@ -338,7 +338,7 @@ func TestAdoptLegacy_RecordFails(t *testing.T) {
 		t.Skip("perm-based unwritable dir not meaningful on Windows")
 	}
 	home := legacyEnv(t)
-	if err := keyring.Set(legacyService, identity.VaultAddr, "dwv_old"); err != nil {
+	if err := keyring.Set(legacyService, identity.LegacyVaultAddr, "dwv_old"); err != nil {
 		t.Fatal(err)
 	}
 	own := filepath.Join(home, ownDir)
@@ -362,7 +362,7 @@ func TestAdoptLegacy_Unreadable(t *testing.T) {
 	}
 	t.Run("corrupt blob", func(t *testing.T) {
 		legacyEnv(t)
-		if err := keyring.Set(legacyService, identity.VaultAddr, "{invalid"); err != nil {
+		if err := keyring.Set(legacyService, identity.LegacyVaultAddr, "{invalid"); err != nil {
 			t.Fatal(err)
 		}
 		_, _, err := ResolveCredential(identity.BifrostAddr)
@@ -413,30 +413,30 @@ func TestDwvaultIdentity_UsesOldNamesOnly(t *testing.T) {
 	home := legacyEnv(t)
 	t.Cleanup(identity.SetForTesting(identity.Dwvault()))
 
-	if err := keyring.Set(service, identity.VaultAddr, "dwv_bifrost_only"); err != nil {
+	if err := keyring.Set(service, identity.LegacyVaultAddr, "dwv_bifrost_only"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := ResolveCredential(identity.VaultAddr); !errors.Is(err, ErrNotFound) {
+	if _, _, err := ResolveCredential(identity.LegacyVaultAddr); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("dwvault must not see a bifrost login: %v", err)
 	}
 
-	if err := keyring.Set(legacyService, identity.VaultAddr, "dwv_old"); err != nil {
+	if err := keyring.Set(legacyService, identity.LegacyVaultAddr, "dwv_old"); err != nil {
 		t.Fatal(err)
 	}
-	if k, src, err := Resolve(identity.VaultAddr); err != nil || k != "dwv_old" || src != SourceKeyring {
+	if k, src, err := Resolve(identity.LegacyVaultAddr); err != nil || k != "dwv_old" || src != SourceKeyring {
 		t.Fatalf("Resolve: k=%q src=%q err=%v", k, src, err)
 	}
 	if _, err := os.Stat(filepath.Join(home, ownDir)); !os.IsNotExist(err) {
 		t.Fatalf("dwvault created bifrost's config dir (stat err = %v)", err)
 	}
 
-	if store, err := Store(identity.VaultAddr, "dwv_replaced"); err != nil || store != config.StoreKeyring {
+	if store, err := Store(identity.LegacyVaultAddr, "dwv_replaced"); err != nil || store != config.StoreKeyring {
 		t.Fatalf("Store: %q, %v", store, err)
 	}
-	if got, _ := keyring.Get(legacyService, identity.VaultAddr); got == "dwv_old" || got == "" {
+	if got, _ := keyring.Get(legacyService, identity.LegacyVaultAddr); got == "dwv_old" || got == "" {
 		t.Fatalf("dwvault entry was not rewritten: %q", got)
 	}
-	if got, _ := keyring.Get(service, identity.VaultAddr); got != "dwv_bifrost_only" {
+	if got, _ := keyring.Get(service, identity.LegacyVaultAddr); got != "dwv_bifrost_only" {
 		t.Fatalf("dwvault touched the bifrost entry: %q", got)
 	}
 
@@ -444,10 +444,10 @@ func TestDwvaultIdentity_UsesOldNamesOnly(t *testing.T) {
 	if err != nil || p != filepath.Join(home, legacyDir, credFile) {
 		t.Fatalf("filePath = %q, %v", p, err)
 	}
-	if err := Delete(identity.VaultAddr); err != nil {
+	if err := Delete(identity.LegacyVaultAddr); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := keyring.Get(legacyService, identity.VaultAddr); err == nil {
+	if _, err := keyring.Get(legacyService, identity.LegacyVaultAddr); err == nil {
 		t.Fatal("dwvault logout should remove the dwvault entry")
 	}
 }
@@ -483,4 +483,30 @@ func TestBifrostHostChangeSelectsLocalSlot(t *testing.T) {
 	if _, _, err := ResolveCredential(next); !errors.Is(err, ErrNotFound) {
 		t.Fatal("logout revived the previous credential")
 	}
+}
+
+// Run as dwvault, a login stored under the retired Vault host is reused in place for the new
+// default address, and a login made at the new address takes precedence.
+func TestDwvaultHostChangeSelectsLocalSlot(t *testing.T) {
+	legacyEnv(t)
+	t.Cleanup(identity.SetForTesting(identity.Dwvault()))
+	old, next := identity.LegacyVaultAddr, identity.BifrostAddr
+	slot := func(want string) {
+		t.Helper()
+		if got, err := StorageHost(next); err != nil || got != want {
+			t.Fatalf("storage host = %q, %v; want %q", got, err, want)
+		}
+	}
+	slot(next)
+	if _, err := Store(old, "dwv_old"); err != nil {
+		t.Fatal(err)
+	}
+	slot(old)
+	if k, _, err := Resolve(next); err != nil || k != "dwv_old" {
+		t.Fatalf("Resolve(default) = %q, %v; want the Vault-host login", k, err)
+	}
+	if _, err := Store(next, "dwv_new"); err != nil {
+		t.Fatal(err)
+	}
+	slot(next)
 }
