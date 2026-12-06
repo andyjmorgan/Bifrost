@@ -1,20 +1,17 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Bot, KeySquare, LayoutGrid, Terminal, Waypoints, type LucideIcon } from 'lucide-react'
+import { Bot, KeySquare, LayoutGrid, Server, Sparkles, Terminal, Waypoints, Workflow, type LucideIcon } from 'lucide-react'
 import { Button } from '../ui/components/button'
 import { IconTile } from '../components/IconTile'
 import { CopyButton } from '../components/CopyButton'
 import { Logo } from '../components/Logo'
 import { Tabs } from '../components/Tabs'
-import { api, type PortalServerDTO } from '../api'
 import { useMe } from '../me'
 import { keyringEnabled } from '../keyring'
 import { cn } from '../lib'
 
 const INSTALL = 'curl -fsSL https://raw.githubusercontent.com/andyjmorgan/Bifrost/main/cli/install.sh | sh'
 const KEY = 'mcpg_your_key'
-// How many of the caller's servers the hero's fan-out names before "+N more".
-const FAN_OUT = 4
 
 type ClientTab = 'claude' | 'json' | 'urls'
 /** A command or URL, and one line on what it does. */
@@ -23,14 +20,6 @@ type Command = [code: string, what: string]
 /** Where a signed-in person lands: how to point an agent at the gateway, and how to install the CLI. */
 export function GetStartedPage() {
   const { me } = useMe()
-  const [servers, setServers] = useState<PortalServerDTO[]>()
-  useEffect(() => {
-    api
-      .portal()
-      .then(setServers)
-      .catch(() => setServers([]))
-  }, [])
-
   // The SPA is served by the gateway itself, so its origin is the gateway's public base.
   const base = window.location.origin
   const mcpUrl = `${base}/mcp`
@@ -39,18 +28,17 @@ export function GetStartedPage() {
 
   return (
     <div className="space-y-6">
-      <Hero firstName={firstName} mcpUrl={mcpUrl} servers={servers} />
+      <Hero firstName={firstName} mcpUrl={mcpUrl} keyring={keyring} />
 
       <div className={cn('grid gap-6', keyring && 'lg:grid-cols-2')}>
         <ConnectCard base={base} mcpUrl={mcpUrl} />
         {keyring && <CliCard base={base} />}
       </div>
-
     </div>
   )
 }
 
-function Hero({ firstName, mcpUrl, servers }: { firstName?: string; mcpUrl: string; servers?: PortalServerDTO[] }) {
+function Hero({ firstName, mcpUrl, keyring }: { firstName?: string; mcpUrl: string; keyring: boolean }) {
   return (
     <section className="relative overflow-hidden rounded-3xl border border-border bg-card">
       {/* A soft accent glow and a faint dot grid, all through theme tokens so both modes hold. */}
@@ -101,78 +89,90 @@ function Hero({ firstName, mcpUrl, servers }: { firstName?: string; mcpUrl: stri
           </div>
         </div>
 
-        <FanOut servers={servers} />
+        <FanOut keyring={keyring} />
       </div>
     </section>
   )
 }
 
-/** The hero's picture: your agent, one connection to the gateway, and the servers it reaches. */
-function FanOut({ servers }: { servers?: PortalServerDTO[] }) {
-  const shown = (servers ?? []).slice(0, FAN_OUT)
-  const more = (servers?.length ?? 0) - shown.length
+/** The hero's picture: your agents converge on Bifrost, whose MCP gateway and (with the keyring on) CLI lead out to your servers and secrets. */
+function FanOut({ keyring }: { keyring: boolean }) {
+  const services: Service[] = [{ icon: Server, label: 'MCP gateway', leaf: 'Your MCP servers', dot: 'bg-success' }]
+  if (keyring) services.push({ icon: Terminal, label: 'bifrost CLI', leaf: 'Your secrets', dot: 'bg-warning' })
   return (
-    <div className="flex items-center gap-3 sm:gap-4" aria-label="Your agent reaches your servers through Bifrost">
-      <Node icon={Bot} label="Your agent" />
-      <Wire />
-      <Node icon={Waypoints} label="Bifrost" strong />
-      <Wire />
-      <div className="min-w-0 flex-1 space-y-1.5">
-        {servers === undefined ? (
-          <p className="text-xs text-muted-foreground">Loading…</p>
-        ) : shown.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border-strong p-3 text-xs leading-5 text-muted-foreground">
-            No servers granted yet. Grant yourself one from{' '}
-            <Link to="/servers" className="text-accent hover:underline">
-              Servers
-            </Link>
-            .
+    <div className="flex min-w-0 items-center gap-3 sm:gap-4" aria-label="Your agents reach your MCP servers and secrets through Bifrost">
+      {/* On a phone the leaves need the room more than the agents do. */}
+      <Agents />
+      <Wire className="hidden from-accent/60 sm:-ml-4 sm:block" />
+      <div className="flex min-w-0 flex-1 sm:-ml-4">
+        {/* The Bifrost group. Each service cell is a fixed height so the leaves beside it line up on its tile. */}
+        <div className="shrink-0 rounded-2xl border border-accent/30 bg-accent/5 px-3 pb-2 pt-2 sm:px-4">
+          <div className="flex h-6 items-center justify-center gap-1.5 text-[11px] font-semibold text-accent">
+            <Waypoints className="size-3.5" /> Bifrost
           </div>
-        ) : (
-          <>
-            {shown.map((s) => (
-              <div
-                key={s.slug}
-                className={cn(
-                  'flex items-center gap-2 rounded-lg border border-border bg-background/70 px-2.5 py-1.5 backdrop-blur',
-                  !s.enabled && 'opacity-60',
-                )}
-                title={s.name}
-              >
-                <span className={cn('size-1.5 shrink-0 rounded-full', s.enabled ? 'bg-success' : 'bg-faint-foreground')} />
-                <span className="truncate font-mono text-xs">{s.slug}</span>
+          <div className="flex flex-col gap-3">
+            {services.map((s) => (
+              <div key={s.label} className="h-[72px] sm:h-20">
+                <Node icon={s.icon} label={s.label} />
               </div>
             ))}
-            {more > 0 && (
-              <Link to="/portal" className="block px-2.5 font-mono text-[11px] text-muted-foreground hover:text-foreground">
-                +{more} more
-              </Link>
-            )}
-          </>
-        )}
+          </div>
+        </div>
+        {/* The leaves, offset by the group's header (pt-2 + h-6) and centred on each tile (size-12 / sm:size-14). */}
+        <div className="flex min-w-0 flex-col gap-3 pt-8">
+          {services.map((s) => (
+            <div key={s.label} className="flex h-[72px] min-w-0 items-start pt-[9px] sm:h-20 sm:pt-[13px]">
+              <div aria-hidden className="mt-[15px] h-px w-4 shrink-0 bg-gradient-to-r from-border-strong to-accent/60 sm:w-8" />
+              <div className="flex h-[30px] min-w-0 items-center gap-2 rounded-lg border border-border bg-background/70 px-2.5 backdrop-blur">
+                <span className={cn('size-1.5 shrink-0 rounded-full', s.dot)} />
+                <span className="min-w-0 truncate text-xs">{s.leaf}</span>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   )
 }
 
-function Node({ icon: Icon, label, strong }: { icon: LucideIcon; label: string; strong?: boolean }) {
+type Service = { icon: LucideIcon; label: string; leaf: string; dot: string }
+
+// The agents that converge on Bifrost: any number of them share the one connection.
+const AGENTS: LucideIcon[] = [Bot, Sparkles, Workflow]
+
+/** A stack of agent tiles whose stubs meet on a spine (size-10 tiles, so centres sit 20px in), with one label beneath. */
+function Agents() {
+  return (
+    <div className="hidden shrink-0 flex-col items-center gap-1.5 sm:flex">
+      <div className="flex">
+        <div className="flex flex-col gap-2">
+          {AGENTS.map((Icon, i) => (
+            <div key={i} className="relative grid size-10 place-items-center rounded-xl border border-border bg-background/70 text-muted-foreground">
+              <Icon className="size-4" />
+              <div aria-hidden className="absolute left-full top-1/2 h-px w-4 bg-gradient-to-r from-border-strong to-accent/60" />
+            </div>
+          ))}
+        </div>
+        <div aria-hidden className="my-5 ml-4 w-px bg-accent/60" />
+      </div>
+      <span className="text-[11px] font-medium text-muted-foreground">Your agents</span>
+    </div>
+  )
+}
+
+function Node({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
   return (
     <div className="flex shrink-0 flex-col items-center gap-1.5">
-      <div
-        className={cn(
-          'grid size-12 place-items-center rounded-2xl border sm:size-14',
-          strong ? 'border-accent/30 bg-accent/10 text-accent shadow-sm' : 'border-border bg-background/70 text-muted-foreground',
-        )}
-      >
+      <div className="grid size-12 place-items-center rounded-2xl border border-border bg-background/70 text-muted-foreground sm:size-14">
         <Icon className="size-5 sm:size-6" />
       </div>
-      <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
+      <span className="whitespace-nowrap text-[11px] font-medium text-muted-foreground">{label}</span>
     </div>
   )
 }
 
-function Wire() {
-  return <div aria-hidden className="mb-5 h-px w-4 shrink-0 bg-gradient-to-r from-border-strong to-accent/60 sm:w-8" />
+function Wire({ className }: { className?: string }) {
+  return <div aria-hidden className={cn('mb-5 h-px w-4 shrink-0 bg-gradient-to-r from-border-strong to-accent/60 sm:w-8', className)} />
 }
 
 function ConnectCard({ base, mcpUrl }: { base: string; mcpUrl: string }) {
