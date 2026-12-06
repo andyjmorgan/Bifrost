@@ -1,4 +1,4 @@
-import { UserManager, WebStorageStateStore, type User } from 'oidc-client-ts'
+import { ErrorResponse, UserManager, WebStorageStateStore, type User } from 'oidc-client-ts'
 import type { ConfigDTO } from './api/types'
 
 // Auth bootstrap. GET /api/v1/config is unauthenticated and decides the mode:
@@ -13,6 +13,8 @@ let mgr: UserManager | null = null
 let current: User | null = null
 
 const RETURN_TO_KEY = 'mcpgw.returnTo'
+const CALLBACK_RETRY_KEY = 'mcpgw.callbackRetry'
+const CALLBACK_RETRY_STATE = 'resume-sign-in'
 export const DEFAULT_ROUTE = '/start'
 
 const listeners = new Set<() => void>()
@@ -102,6 +104,7 @@ export function login(returnTo: string | undefined, method: LoginMethod): void {
   // An explicit returnTo wins; otherwise keep whatever a 401 bounce stored, else the default.
   const safe = returnTo && returnTo.startsWith('/') && !returnTo.startsWith('/auth') && returnTo !== '/' ? returnTo : undefined
   try {
+    sessionStorage.removeItem(CALLBACK_RETRY_KEY)
     if (safe) sessionStorage.setItem(RETURN_TO_KEY, safe)
     else if (!sessionStorage.getItem(RETURN_TO_KEY)) sessionStorage.setItem(RETURN_TO_KEY, DEFAULT_ROUTE)
   } catch {
@@ -126,10 +129,30 @@ export async function enrollFactor(action: EnrollmentAction, provider?: string):
 }
 
 /** The OIDC transaction state identifies the credential action. The returned status is only a UI notice. */
-export async function completeLogin(): Promise<{ to: string; notice?: string }> {
+export async function completeLogin(): Promise<{ to: string; notice?: string } | void> {
   if (!mgr) return { to: DEFAULT_ROUTE }
   const params = new URLSearchParams(window.location.search)
-  current = await mgr.signinRedirectCallback()
+  try {
+    current = await mgr.signinRedirectCallback()
+  } catch (error) {
+    // An email can return to a tab that never held the original PKCE verifier.
+    // Ask the issuer for a fresh code bound to this tab and its current SSO session.
+    const missingState = error instanceof Error &&
+      (error.message === 'No matching state found in storage' || error.message === 'No state in response')
+    const needsInteraction = error instanceof ErrorResponse && error.state === CALLBACK_RETRY_STATE &&
+      ['login_required', 'interaction_required', 'consent_required', 'account_selection_required'].includes(error.error ?? '')
+    if (!missingState && !needsInteraction) throw error
+
+    window.history.replaceState(window.history.state, '', window.location.pathname)
+    if (missingState && params.get('code') && !params.has('error') && !sessionStorage.getItem(CALLBACK_RETRY_KEY)) {
+      sessionStorage.setItem(CALLBACK_RETRY_KEY, '1')
+      await mgr.signinRedirect({ prompt: 'none', state: CALLBACK_RETRY_STATE, redirectMethod: 'replace' })
+      return
+    }
+    window.location.replace('/')
+    return
+  }
+  sessionStorage.removeItem(CALLBACK_RETRY_KEY)
   notify()
   let to = DEFAULT_ROUTE
   try {
