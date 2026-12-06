@@ -3,8 +3,10 @@
 // the login is stored.
 //
 // The binary is `bifrost`. Started as `dwvault` (argv[0], typically through a symlink) it
-// behaves as the DonkeyWork Vault CLI it replaces, with that CLI's default address and
-// storage names, so scripts written against `dwvault` keep working unchanged.
+// behaves as the DonkeyWork Vault CLI it replaces, with that CLI's environment variables and
+// storage names, so scripts written against `dwvault` keep working unchanged. Its default
+// address is the keyring on the Bifrost host, the same server the Vault host used to front,
+// and a login stored under the Vault host is reused for it.
 package identity
 
 import (
@@ -14,14 +16,17 @@ import (
 )
 
 const (
+	// PreviousBifrostAddr is the base URL older clients stored their login under. It is only
+	// a storage key, read so an upgraded client keeps its login; nothing is sent to it.
 	PreviousBifrostAddr = "https://bifrost.donkeywork.dev/keyring"
 	bifrostName         = "bifrost"
 	dwvaultName         = "dwvault"
 
 	// BifrostAddr is the keyring API as Bifrost serves it: the Vault API under a path prefix.
 	BifrostAddr = "https://bifrost.andrewmorgan.ai/keyring"
-	// VaultAddr is the original Vault host, which keeps serving the same API at the root.
-	VaultAddr = "https://vault.donkeywork.dev"
+	// LegacyVaultAddr is the retired Vault host the `dwvault` CLI stored its login under. It
+	// is only a storage key, read so an existing login keeps working; nothing is sent to it.
+	LegacyVaultAddr = "https://vault.donkeywork.dev"
 )
 
 // Identity is the set of names one invocation of the CLI answers to.
@@ -41,6 +46,9 @@ type Identity struct {
 	ConfigDir string
 	// KeyringService is the OS keyring service name the login is stored under.
 	KeyringService string
+	// PreviousDefaultAddrs are base URLs earlier versions used as DefaultAddr. A login stored
+	// under one of them is reused in place for DefaultAddr; nothing is sent to them.
+	PreviousDefaultAddrs []string
 	// SelfUpdate reports whether this name may replace its own binary.
 	SelfUpdate bool
 	// Legacy names an older CLI whose stored login is read when this one has none. Nil when
@@ -64,37 +72,42 @@ type Legacy struct {
 // Bifrost is the identity of the CLI under its own name.
 func Bifrost() Identity {
 	return Identity{
-		Name:             bifrostName,
-		Product:          "Bifrost",
-		DefaultAddr:      BifrostAddr,
-		AddrEnv:          []string{"BIFROST_ADDR", "VAULT_ADDR"},
-		NoUpdateCheckEnv: []string{"BIFROST_NO_UPDATE_CHECK", "VAULT_NO_UPDATE_CHECK"},
-		ConfigDir:        bifrostName,
-		KeyringService:   bifrostName,
-		SelfUpdate:       true,
+		Name:                 bifrostName,
+		Product:              "Bifrost",
+		DefaultAddr:          BifrostAddr,
+		AddrEnv:              []string{"BIFROST_ADDR", "VAULT_ADDR"},
+		NoUpdateCheckEnv:     []string{"BIFROST_NO_UPDATE_CHECK", "VAULT_NO_UPDATE_CHECK"},
+		ConfigDir:            bifrostName,
+		KeyringService:       bifrostName,
+		SelfUpdate:           true,
+		PreviousDefaultAddrs: []string{PreviousBifrostAddr},
 		Legacy: &Legacy{
 			Name:           dwvaultName,
 			ConfigDir:      dwvaultName,
 			KeyringService: dwvaultName,
 			// The two hosts are one server, so a login made against the Vault host is the
 			// login for the keyring on the Bifrost host.
-			HostAliases: map[string]string{BifrostAddr: VaultAddr, PreviousBifrostAddr: VaultAddr},
+			HostAliases: map[string]string{BifrostAddr: LegacyVaultAddr, PreviousBifrostAddr: LegacyVaultAddr},
 		},
 	}
 }
 
-// Dwvault is the identity of the CLI under its compatibility name: the address, environment
-// variables and storage names of the DonkeyWork Vault CLI, and no self-update, because an
-// update fetched under this name would replace the binary with one of a different name.
+// Dwvault is the identity of the CLI under its compatibility name: the environment variables
+// and storage names of the DonkeyWork Vault CLI, the Bifrost keyring as its default address,
+// and no self-update, because an update fetched under this name would replace the binary with
+// one of a different name.
 func Dwvault() Identity {
 	return Identity{
 		Name:             dwvaultName,
 		Product:          "DonkeyWork Vault",
-		DefaultAddr:      VaultAddr,
+		DefaultAddr:      BifrostAddr,
 		AddrEnv:          []string{"VAULT_ADDR"},
 		NoUpdateCheckEnv: []string{"VAULT_NO_UPDATE_CHECK"},
 		ConfigDir:        dwvaultName,
 		KeyringService:   dwvaultName,
+		// Before the default moved, the login was stored under the Vault host, which fronted
+		// the same server.
+		PreviousDefaultAddrs: []string{LegacyVaultAddr},
 	}
 }
 

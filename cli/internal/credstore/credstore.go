@@ -88,18 +88,18 @@ func Resolve(host string) (key string, src Source, err error) {
 }
 
 // StorageHost selects the local login slot for a network address. Upgraded clients
-// reuse the previous Bifrost slot in place so refreshes and logout work across
-// versions. A login already made at the new address takes precedence.
+// reuse the slot of a previous default address in place so refreshes and logout work
+// across versions. A login already made at the new address takes precedence.
 func StorageHost(host string) (string, error) {
 	id := identity.Current()
-	if host != identity.BifrostAddr || id.Name != "bifrost" {
+	if host != id.DefaultAddr || len(id.PreviousDefaultAddrs) == 0 {
 		return host, nil
 	}
 	cfg, err := config.Load()
 	if err != nil {
 		return "", err
 	}
-	for _, candidate := range []string{host, identity.PreviousBifrostAddr} {
+	for _, candidate := range append([]string{host}, id.PreviousDefaultAddrs...) {
 		if _, ok := cfg.Hosts[candidate]; ok {
 			return candidate, nil
 		}

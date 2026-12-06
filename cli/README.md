@@ -71,10 +71,7 @@ bifrost auth logout    # forget the stored credential
 
 ## Server address
 
-The API is the Vault API, unchanged, in two places:
-
-- on the Bifrost host under the `/keyring` prefix: `https://bifrost.andrewmorgan.ai/keyring/api/v1/...`
-- on the original Vault host at the root: `https://vault.donkeywork.dev/api/v1/...`
+The API is the Vault API, unchanged, served on the Bifrost host under the `/keyring` prefix: `https://bifrost.andrewmorgan.ai/keyring/api/v1/...`. A self-hosted Vault serves it at the root of its own host.
 
 The address is a base URL. Requests go to `<base>/api/...`, so a base with a path prefix and one without both work, with or without a trailing slash.
 
@@ -84,12 +81,12 @@ The CLI takes the address from the first of these that is set:
 |---|---|---|
 | 1 | `--addr` | |
 | 2 | `BIFROST_ADDR` | |
-| 3 | `VAULT_ADDR` | Still honoured, so an existing `VAULT_ADDR=https://vault.donkeywork.dev` keeps working. |
+| 3 | `VAULT_ADDR` | Still honoured, so an existing `VAULT_ADDR` keeps working. |
 | 4 | default | `https://bifrost.andrewmorgan.ai/keyring` |
 
 An address with no scheme is taken as `http://`. Give a full `https://...` URL for TLS.
 
-On upgrade, the new default reuses the saved Bifrost login under its previous hostname, including its logout marker. An existing login under the new address takes precedence. If the OAuth login belongs to the retired issuer, run `bifrost auth login --oauth --force`. Other logins are stored per base URL, so `https://bifrost.andrewmorgan.ai/keyring` and `https://vault.donkeywork.dev` each have their own entry.
+On upgrade, the new default reuses the saved Bifrost login under its previous hostname, including its logout marker. An existing login under the new address takes precedence. If the OAuth login belongs to the retired issuer, run `bifrost auth login --oauth --force`. Other logins are stored per base URL, so each address has its own entry.
 
 Other global options:
 
@@ -187,11 +184,12 @@ ln -s bifrost ~/.local/bin/dwvault
 
 | | as `bifrost` | as `dwvault` |
 |---|---|---|
-| Default address | `https://bifrost.andrewmorgan.ai/keyring` | `https://vault.donkeywork.dev` |
+| Default address | `https://bifrost.andrewmorgan.ai/keyring` | `https://bifrost.andrewmorgan.ai/keyring` |
 | Address variables | `BIFROST_ADDR`, then `VAULT_ADDR` | `VAULT_ADDR` |
 | Keyring service | `bifrost` | `dwvault` |
 | Config directory | `~/.config/bifrost` | `~/.config/dwvault` |
 | Reads the other name's login | yes, `dwvault`'s, read-only | no |
+| Login stored under the old default | reused in place | reused in place: a `dwvault` login for the retired Vault host serves the new default |
 | `skill` prints | the `bifrost` skill | the `dwvault` skill |
 | `update` | updates from GitHub releases | says it does not update itself, and changes nothing |
 
@@ -233,7 +231,7 @@ On macOS and Windows a keyring call that does not answer is abandoned after 5 se
 ### How the carry-over works
 
 - Lookup order is `VAULT_API_KEY`, then `bifrost`'s keyring entry, then `bifrost`'s file, then `dwvault`'s keyring entry, then `dwvault`'s file. On Linux the keyring steps are skipped.
-- A login is stored per base URL. `bifrost` looks under the address it is using. For its default address it also looks under `https://vault.donkeywork.dev`, because the two are the same server. A login for the Vault host is never offered to any other address.
+- A login is stored per base URL. `bifrost` looks under the address it is using. For its default address it also looks under the retired DonkeyWork Vault host, because the two are the same server. A login for the Vault host is never offered to any other address.
 - The copy is exact. The `dwvault` entries are only read: `bifrost` never writes or deletes them, including on `bifrost auth logout`.
 - `bifrost auth logout` removes `bifrost`'s copy and records that you logged out, so the `dwvault` login is not picked up again. `bifrost auth login` clears that.
 - The OIDC client is unchanged. The CLI asks the server for it (`<base>/api/config`), and a carried-over OAuth login keeps the client id and issuer it was made with.

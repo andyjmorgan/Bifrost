@@ -57,7 +57,7 @@ func TestSkill_Dwvault(t *testing.T) {
 		"allowed-tools: Bash(dwvault:*) Bash(~/.local/bin/dwvault:*) Bash(curl:*)",
 		"always consume it via `$(dwvault ...)` substitution",
 		"dwvault credentials list",
-		"VAULT_ADDR=https://vault.donkeywork.dev",
+		"VAULT_ADDR=https://bifrost.andrewmorgan.ai/keyring",
 	}, neverPrint...) {
 		if !strings.Contains(md, want) {
 			t.Errorf("dwvault skill lacks %q", want)

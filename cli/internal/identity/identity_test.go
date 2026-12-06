@@ -57,11 +57,12 @@ func TestBifrostIdentity(t *testing.T) {
 	}
 }
 
-// The compatibility name keeps every name the DonkeyWork Vault CLI used, reads no
+// The compatibility name keeps every name the DonkeyWork Vault CLI used, defaults to the
+// Bifrost keyring, reuses its login stored under the retired Vault host, reads no
 // predecessor, and never self-updates.
 func TestDwvaultIdentity(t *testing.T) {
 	id := Dwvault()
-	if id.Name != "dwvault" || id.DefaultAddr != "https://vault.donkeywork.dev" {
+	if id.Name != "dwvault" || id.DefaultAddr != BifrostAddr {
 		t.Errorf("name/addr = %q/%q", id.Name, id.DefaultAddr)
 	}
 	if want := []string{"VAULT_ADDR"}; !reflect.DeepEqual(id.AddrEnv, want) {
@@ -76,20 +77,23 @@ func TestDwvaultIdentity(t *testing.T) {
 	if id.Legacy != nil {
 		t.Errorf("Legacy = %+v, want nil", id.Legacy)
 	}
+	if want := []string{LegacyVaultAddr}; !reflect.DeepEqual(id.PreviousDefaultAddrs, want) {
+		t.Errorf("PreviousDefaultAddrs = %v, want %v", id.PreviousDefaultAddrs, want)
+	}
 }
 
 func TestLegacyHosts(t *testing.T) {
 	b := Bifrost()
-	if got, want := b.LegacyHosts(BifrostAddr), []string{BifrostAddr, VaultAddr}; !reflect.DeepEqual(got, want) {
+	if got, want := b.LegacyHosts(BifrostAddr), []string{BifrostAddr, LegacyVaultAddr}; !reflect.DeepEqual(got, want) {
 		t.Errorf("LegacyHosts(default) = %v, want %v", got, want)
 	}
-	if got, want := b.LegacyHosts(VaultAddr), []string{VaultAddr}; !reflect.DeepEqual(got, want) {
+	if got, want := b.LegacyHosts(LegacyVaultAddr), []string{LegacyVaultAddr}; !reflect.DeepEqual(got, want) {
 		t.Errorf("LegacyHosts(vault) = %v, want %v", got, want)
 	}
 	if got, want := b.LegacyHosts("https://vault.example"), []string{"https://vault.example"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("LegacyHosts(other) = %v, want %v", got, want)
 	}
-	if got := Dwvault().LegacyHosts(VaultAddr); got != nil {
+	if got := Dwvault().LegacyHosts(LegacyVaultAddr); got != nil {
 		t.Errorf("dwvault LegacyHosts = %v, want nil", got)
 	}
 }

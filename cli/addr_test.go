@@ -22,14 +22,14 @@ func TestDefaultAddr(t *testing.T) {
 	}{
 		{"bifrost default", identity.Bifrost(), nil, "https://bifrost.andrewmorgan.ai/keyring"},
 		{"bifrost BIFROST_ADDR", identity.Bifrost(), map[string]string{"BIFROST_ADDR": "https://b.example/keyring"}, "https://b.example/keyring"},
-		{"bifrost VAULT_ADDR fallback", identity.Bifrost(), map[string]string{"VAULT_ADDR": "https://vault.donkeywork.dev"}, "https://vault.donkeywork.dev"},
+		{"bifrost VAULT_ADDR fallback", identity.Bifrost(), map[string]string{"VAULT_ADDR": "https://v.example"}, "https://v.example"},
 		{"bifrost BIFROST_ADDR beats VAULT_ADDR", identity.Bifrost(),
 			map[string]string{"BIFROST_ADDR": "https://b.example/keyring", "VAULT_ADDR": "https://v.example"}, "https://b.example/keyring"},
 		{"bifrost blank BIFROST_ADDR falls through", identity.Bifrost(),
 			map[string]string{"BIFROST_ADDR": "  ", "VAULT_ADDR": "https://v.example"}, "https://v.example"},
-		{"dwvault default", identity.Dwvault(), nil, "https://vault.donkeywork.dev"},
+		{"dwvault default", identity.Dwvault(), nil, "https://bifrost.andrewmorgan.ai/keyring"},
 		{"dwvault VAULT_ADDR", identity.Dwvault(), map[string]string{"VAULT_ADDR": "https://v.example"}, "https://v.example"},
-		{"dwvault ignores BIFROST_ADDR", identity.Dwvault(), map[string]string{"BIFROST_ADDR": "https://b.example/keyring"}, "https://vault.donkeywork.dev"},
+		{"dwvault ignores BIFROST_ADDR", identity.Dwvault(), map[string]string{"BIFROST_ADDR": "https://b.example/keyring"}, "https://bifrost.andrewmorgan.ai/keyring"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := defaultAddr(tc.id, func(k string) string { return tc.env[k] })
