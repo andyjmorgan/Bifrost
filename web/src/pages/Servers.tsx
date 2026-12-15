@@ -17,6 +17,7 @@ import { ServerDialog } from '../components/servers/ServerDialog'
 import { authKindBadge, authKindLabel, authKindTag, credentialStatus } from '../components/servers/credential'
 import { api, errorMessage, type CreateServerResult, type ServerDTO } from '../api'
 import { cn } from '../lib'
+import { useMe } from '../me'
 
 import { ServerProbeSheet, type ServerProbe } from '../components/servers/ServerProbeSheet'
 import { AddButton } from '../components/AddButton'
@@ -25,6 +26,7 @@ const COLS = 'minmax(0,1.5fr) minmax(0,1.5fr) 96px 150px 80px 144px'
 
 export function ServersPage() {
   const navigate = useNavigate()
+  const { userId } = useMe()
   const [params, setParams] = useSearchParams()
   const [servers, setServers] = useState<ServerDTO[]>([])
   const [search, setSearch] = useState('')
@@ -163,6 +165,8 @@ export function ServersPage() {
           <ListRows>
             {matches.map((s) => {
               const status = credentialStatus(s)
+              // Servers lists every server; only the ones granted to you answer your keys.
+              const held = !userId || (s.grants ?? []).some((g) => g.userId === userId)
               return (
                 <ListRow key={s.id} cols={COLS} at="lg" onClick={() => navigate(`/servers/${s.id}`)} className={cn(!s.enabled && 'opacity-70')}>
                   <div className="flex min-w-0 items-center gap-3">
@@ -186,9 +190,18 @@ export function ServersPage() {
                     <span className="flex min-w-0 items-center gap-1">
                       <span className="min-w-0">
                         <span className="block truncate font-mono text-xs">{s.slug}</span>
-                        <span className="block truncate font-mono text-[11px] text-muted-foreground" title={s.mcpUrl}>
-                          {s.mcpUrl}
-                        </span>
+                        {held ? (
+                          <span className="block truncate font-mono text-[11px] text-muted-foreground" title={s.mcpUrl}>
+                            {s.mcpUrl}
+                          </span>
+                        ) : (
+                          <span
+                            className="block truncate text-[11px] text-warning"
+                            title="You do not hold this server, so its URL will not answer your keys or sign-in. Grant yourself on its Access tab."
+                          >
+                            Not granted to you
+                          </span>
+                        )}
                       </span>
                       <CopyButton value={s.mcpUrl} label="Copy MCP URL" />
                     </span>

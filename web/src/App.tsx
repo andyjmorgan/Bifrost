@@ -14,7 +14,6 @@ import { ServersPage } from './pages/Servers'
 import { ServerDetailPage } from './pages/ServerDetail'
 import { ExplorerPage } from './pages/Explorer'
 import { ApiKeysPage } from './pages/ApiKeys'
-import { PortalPage } from './pages/Portal'
 import { GetStartedPage } from './pages/GetStarted'
 import { AuditPage } from './pages/Audit'
 import { KeyringAuditPage } from './pages/keyring/Audit'
@@ -93,7 +92,8 @@ export function App() {
         <Route path="/auth/callback" element={<AuthCallbackPage onSignInComplete={setCheckEnrollment} />} />
         <Route element={<AppShell checkEnrollment={checkEnrollment} dismissReminder={() => setCheckEnrollment(false)} />}>
           <Route path="/start" element={<GetStartedPage />} />
-          <Route path="/portal" element={<PortalPage />} />
+          {/* My servers is gone: Servers lists them, and Get started builds the group URL. */}
+          <Route path="/portal" element={<Moved to="/servers" />} />
           <Route path="/servers" element={<ServersPage />} />
           <Route path="/servers/:id" element={<ServerDetailPage />} />
           <Route path="/explorer" element={<ExplorerPage />} />
