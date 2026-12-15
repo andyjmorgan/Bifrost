@@ -1,11 +1,13 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Bot, KeySquare, LayoutGrid, Server, Sparkles, Terminal, Waypoints, Workflow, type LucideIcon } from 'lucide-react'
+import { Bot, KeySquare, Server, Sparkles, Terminal, Waypoints, Workflow, type LucideIcon } from 'lucide-react'
 import { Button } from '../ui/components/button'
 import { IconTile } from '../components/IconTile'
 import { CopyButton } from '../components/CopyButton'
 import { Logo } from '../components/Logo'
 import { Tabs } from '../components/Tabs'
+import { MultiSelect } from '../components/MultiSelect'
+import { api, type PortalServerDTO } from '../api'
 import { useMe } from '../me'
 import { keyringEnabled } from '../keyring'
 import { cn } from '../lib'
@@ -22,13 +24,24 @@ export function GetStartedPage() {
   const { me } = useMe()
   // The SPA is served by the gateway itself, so its origin is the gateway's public base.
   const base = window.location.origin
-  const mcpUrl = `${base}/mcp`
   const firstName = me?.name?.split(' ')[0]
   const keyring = keyringEnabled()
+  // The servers the caller holds, to narrow the URL to some of them. Without the list the page
+  // still stands: the plain /mcp URL reaches them all.
+  const [held, setHeld] = useState<PortalServerDTO[]>([])
+  const [picked, setPicked] = useState<string[]>([])
+  useEffect(() => {
+    api
+      .portal()
+      .then((items) => setHeld(items.filter((x) => x.enabled)))
+      .catch(() => setHeld([]))
+  }, [])
+  const chosen = picked.filter((slug) => held.some((x) => x.slug === slug))
+  const mcpUrl = chosen.length ? `${base}/mcp?slugs=${chosen.join(',')}` : `${base}/mcp`
 
   return (
     <div className="space-y-6">
-      <Hero firstName={firstName} mcpUrl={mcpUrl} keyring={keyring} />
+      <Hero firstName={firstName} mcpUrl={mcpUrl} keyring={keyring} servers={held} picked={chosen} onPick={setPicked} />
 
       <div className={cn('grid gap-6', keyring && 'lg:grid-cols-2')}>
         <ConnectCard base={base} mcpUrl={mcpUrl} />
@@ -38,7 +51,23 @@ export function GetStartedPage() {
   )
 }
 
-function Hero({ firstName, mcpUrl, keyring }: { firstName?: string; mcpUrl: string; keyring: boolean }) {
+function Hero({
+  firstName,
+  mcpUrl,
+  keyring,
+  servers,
+  picked,
+  onPick,
+}: {
+  firstName?: string
+  mcpUrl: string
+  keyring: boolean
+  /** The enabled servers the caller holds. */
+  servers: PortalServerDTO[]
+  /** The slugs the URL is narrowed to; none means all of them. */
+  picked: string[]
+  onPick: (slugs: string[]) => void
+}) {
   return (
     <section className="relative overflow-hidden rounded-3xl border border-border bg-card">
       {/* A soft accent glow and a faint dot grid, all through theme tokens so both modes hold. */}
@@ -57,7 +86,8 @@ function Hero({ firstName, mcpUrl, keyring }: { firstName?: string; mcpUrl: stri
       />
 
       <div className="relative grid gap-8 p-6 sm:p-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-center lg:p-10">
-        <div className="space-y-6">
+        {/* min-w-0: a long URL is cut with an ellipsis, not left to widen the column past a phone's screen. */}
+        <div className="min-w-0 space-y-6">
           <div className="space-y-3">
             <Logo compact imageClassName="size-11" />
             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{firstName ? `Welcome, ${firstName}` : 'Welcome to Bifrost'}</h1>
@@ -69,11 +99,24 @@ function Hero({ firstName, mcpUrl, keyring }: { firstName?: string; mcpUrl: stri
 
           <div className="flex max-w-xl items-center gap-2 rounded-xl border border-border-strong bg-background/70 py-1.5 pl-4 pr-1.5 backdrop-blur">
             <span className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.16em] text-accent">MCP</span>
-            <code className="min-w-0 flex-1 truncate font-mono text-sm" title={mcpUrl}>
+            <code className="min-w-0 flex-1 truncate font-mono text-sm" title={mcpUrl} data-testid="mcp-url">
               {mcpUrl}
             </code>
             <CopyButton value={mcpUrl} label="Copy MCP URL" />
           </div>
+
+          {/* With two or more servers, pick some and the URL (here and in the snippets below) reaches only those. */}
+          {servers.length > 1 && (
+            <MultiSelect
+              label="Servers in the MCP URL"
+              options={servers.map((x) => ({ value: x.slug, label: x.name, detail: x.slug }))}
+              value={picked}
+              onChange={onPick}
+              placeholder="All your servers"
+              searchPlaceholder="Search servers"
+              className="max-w-xl bg-background/70 backdrop-blur"
+            />
+          )}
 
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" asChild>
@@ -82,8 +125,8 @@ function Hero({ firstName, mcpUrl, keyring }: { firstName?: string; mcpUrl: stri
               </Link>
             </Button>
             <Button variant="secondary" asChild>
-              <Link to="/portal">
-                <LayoutGrid /> My servers
+              <Link to="/servers">
+                <Server /> Servers
               </Link>
             </Button>
           </div>
@@ -177,7 +220,9 @@ function Wire({ className }: { className?: string }) {
 
 function ConnectCard({ base, mcpUrl }: { base: string; mcpUrl: string }) {
   const [tab, setTab] = useState<ClientTab>('claude')
-  const claudeCode = `claude mcp add --transport http bifrost ${mcpUrl} \\\n  --header "Authorization: Bearer ${KEY}"`
+  // A URL narrowed to some servers carries a "?", which a shell would try to match as a glob unquoted.
+  const shellUrl = mcpUrl.includes('?') ? `"${mcpUrl}"` : mcpUrl
+  const claudeCode = `claude mcp add --transport http bifrost ${shellUrl} \\\n  --header "Authorization: Bearer ${KEY}"`
   const jsonConfig = JSON.stringify({ mcpServers: { bifrost: { type: 'http', url: mcpUrl, headers: { Authorization: `Bearer ${KEY}` } } } }, null, 2)
   const urls: Command[] = [
     [`${base}/mcp`, 'Every server you hold, tools named slug__tool.'],

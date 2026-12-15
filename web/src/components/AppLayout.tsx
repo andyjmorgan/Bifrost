@@ -8,7 +8,6 @@ import {
   Compass,
   Github,
   KeySquare,
-  LayoutGrid,
   Lock,
   LogOut,
   Menu,
@@ -60,7 +59,6 @@ const navigation: NavGroup[] = [
   {
     label: 'MCP',
     items: [
-      { name: 'My servers', href: '/portal', icon: LayoutGrid, color: 'text-success' },
       { name: 'Servers', href: '/servers', icon: Server, color: 'text-accent' },
       { name: 'Explorer', href: '/explorer', icon: Compass, color: 'text-plum' },
     ],
